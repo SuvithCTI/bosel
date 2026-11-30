@@ -19,7 +19,6 @@ const TABLE_HEADER_BLUE = '#d4eefa';
 const PAGE_CENTER_X = 362;
 
 // Header blocks
-const LEFT_HEADER_CENTER_X = 226;
 const RIGHT_HEADER_RIGHT_X = 607; // right edge of the right-hand header block (text is right-aligned)
 const RIGHT_HEADER_MAX_WIDTH = 180;
 
@@ -64,6 +63,9 @@ const LABELS = [
   'School / Exam Centre',
   'Address',
 ];
+
+// Every student label and value uses the same fixed size. No scaling.
+const DETAIL_FONT_SIZE = 15;
 
 const TABLE_COLS = [37, 88, 443, 504, 565, 626, 687];
 const TABLE_HEADERS = [
@@ -139,34 +141,6 @@ const fitRightMottoSize = (text) => {
   const widthAtTarget = (measureAt100px(str) / 100) * 7 + str.length * 0.35;
   if (widthAtTarget <= RIGHT_HEADER_MAX_WIDTH) return 7;
   return Math.max(5.5, Math.round((RIGHT_HEADER_MAX_WIDTH / (measureAt100px(str) / 100 + str.length * 0.0035)) * 10) / 10);
-};
-
-// Calculates font size and bounding width for student detail values
-// to prevent overlap with the QR code box (which begins at x=428).
-const getValMetrics = (val, rowIndex) => {
-  if (!val) return { fontSize: 15, textLength: undefined, lengthAdjust: undefined };
-  const str = String(val).trim();
-  const len = str.length;
-  const isNextToQr = rowIndex >= 2 && rowIndex <= 6;
-  const maxW = isNextToQr ? 206 : 340;
-
-  let fontSize = 15;
-  if (len > 34) {
-    fontSize = isNextToQr ? 12 : 13;
-  } else if (len > 24) {
-    fontSize = isNextToQr ? 13 : 14;
-  } else if (len > 18) {
-    fontSize = isNextToQr ? 14 : 15;
-  }
-
-  const approxWidth = len * (fontSize * 0.58);
-  const needsFit = isNextToQr ? (approxWidth > maxW || len > 22) : (approxWidth > maxW);
-
-  return {
-    fontSize,
-    textLength: needsFit ? maxW : undefined,
-    lengthAdjust: needsFit ? 'spacingAndGlyphs' : undefined,
-  };
 };
 
 // Gold diamond on the gold rule at a corner
@@ -550,18 +524,10 @@ export default function MarksheetTemplate({
 
       {LABELS.map((label, i) => {
         const cy = 181.4 + i * 26.2;
-        const longLabel = label.length >= 19;
         const val = studentValues ? studentValues[i] : null;
-        const vm = getValMetrics(val, i);
         return (
-          <g key={label} fontFamily={SERIF} fontWeight="bold" fontSize="15" fill={NAVY}>
-            <text
-              x="57"
-              y={cy}
-              dominantBaseline="middle"
-              textLength={longLabel ? 134 : undefined}
-              lengthAdjust="spacingAndGlyphs"
-            >
+          <g key={label} fontFamily={SERIF} fontWeight="bold" fontSize={DETAIL_FONT_SIZE} fill={NAVY}>
+            <text x="57" y={cy} dominantBaseline="middle">
               {label}
             </text>
             <text x="202" y={cy} dominantBaseline="middle">:</text>
@@ -573,9 +539,7 @@ export default function MarksheetTemplate({
                 fill="#000000"
                 fontFamily={SERIF}
                 fontWeight="bold"
-                fontSize={vm.fontSize}
-                textLength={vm.textLength}
-                lengthAdjust={vm.lengthAdjust}
+                fontSize={DETAIL_FONT_SIZE}
               >
                 {val}
               </text>
@@ -943,7 +907,7 @@ export default function MarksheetTemplate({
         REGISTERED UNDER GOVT. OF TAMIL NADU (REGD. TRUST)
       </text>
 
-      {/* Principal / signature area, aligned to the table's left edge */}
+      {/* Principal / signature area */}
       <text x={TABLE_LEFT + 10} y="989" fontFamily={SERIF} fontWeight="bold" fontSize="12" fill={NAVY}>
         Center Director / Principal
       </text>
