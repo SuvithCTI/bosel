@@ -151,24 +151,35 @@ export const getStudentPhotoUrl = (student, index = 0) => {
     return clean;
   };
 
+  const isRealPhoto = (raw) => {
+    if (!raw || typeof raw !== 'string') return false;
+    const clean = raw.trim();
+    if (!clean) return false;
+    if (SAMPLE_STUDENT_PHOTOS.includes(clean)) return false;
+    return clean.startsWith('data:') || clean.startsWith('http') || clean.startsWith('/') || clean.startsWith('blob:');
+  };
+
   // 1. If student is an object, check all direct photo fields first
   if (typeof student === 'object') {
     const direct = sanitizeUrl(
-      student.photo_url ||
-      student.photoUrl ||
       student.studentPhoto ||
+      student.photoUrl ||
+      student.photo_url ||
       student.photo ||
       student.avatar ||
       student.imageUrl ||
-      student.image
+      student.image ||
+      student.profilePhoto ||
+      student.student_photo
     );
-    if (direct) return direct;
+    if (isRealPhoto(direct)) return direct;
   }
 
   // 2. Resolve identifiers to look up stored photo caches and registered users
   let rawId = '';
   let studentName = '';
   let regNo = '';
+  let studentPhone = '';
 
   if (typeof student === 'string') {
     rawId = student.trim();
@@ -176,6 +187,7 @@ export const getStudentPhotoUrl = (student, index = 0) => {
     rawId = String(student.userId || student.id || student.studentId || '').trim();
     studentName = String(student.studentName || student.name || '').trim();
     regNo = String(student.registerNumber || student.registrationNo || student.admissionNo || '').trim();
+    studentPhone = String(student.phone || student.mobile || student.contactNo || '').replace(/\D/g, '');
   }
 
   const cleanReg = regNo.replace(/[^a-zA-Z0-9]/g, '');
@@ -183,7 +195,18 @@ export const getStudentPhotoUrl = (student, index = 0) => {
   const sNameLow = studentName.toLowerCase();
   const rawIdLow = rawId.toLowerCase();
 
-  // 3. Check localStorage direct photo caches
+  // 3. Check in-memory fast cache
+  if (typeof window !== 'undefined' && window.__bsel_photo_cache) {
+    const memMatch =
+      (rawId && window.__bsel_photo_cache.get(rawId)) ||
+      (regNo && window.__bsel_photo_cache.get(regNo)) ||
+      (cleanReg && window.__bsel_photo_cache.get(cleanReg)) ||
+      (studentPhone && window.__bsel_photo_cache.get(studentPhone)) ||
+      (sNameLow && window.__bsel_photo_cache.get(sNameLow));
+    if (isRealPhoto(memMatch)) return sanitizeUrl(memMatch);
+  }
+
+  // 4. Check localStorage direct photo caches
   if (typeof window !== 'undefined') {
     try {
       const keysToCheck = [
@@ -191,18 +214,56 @@ export const getStudentPhotoUrl = (student, index = 0) => {
         rawIdLow && `bsel_photo_${rawIdLow}`,
         regNo && `bsel_photo_${regNo}`,
         cleanReg && `bsel_photo_${cleanReg}`,
-        digitsOnly && `bsel_photo_${digitsOnly}`,
+        cleanReg && `bsel_photo_${cleanReg.toLowerCase()}`,
+        digitsOnly && digitsOnly.length >= 4 && `bsel_photo_${digitsOnly}`,
+        studentPhone && `bsel_photo_${studentPhone}`,
         sNameLow && `bsel_photo_${sNameLow}`,
       ].filter(Boolean);
 
       for (const k of keysToCheck) {
         const cached = localStorage.getItem(k);
-        if (cached && (cached.startsWith('http') || cached.startsWith('data:') || cached.startsWith('/'))) {
+        if (isRealPhoto(cached)) {
           return sanitizeUrl(cached);
         }
       }
 
-      // 4. Search in registered users (synced from Neon DB)
+      // Check student individual profiles in localStorage
+      if (rawIdLow) {
+        const p1 = localStorage.getItem(`bsel_student_profile_${rawIdLow}`);
+        if (p1) {
+          try {
+            const parsed = JSON.parse(p1);
+            const ph = sanitizeUrl(parsed.studentPhoto || parsed.photoUrl || parsed.photo_url || parsed.photo);
+            if (isRealPhoto(ph)) return ph;
+          } catch {}
+        }
+      }
+      if (studentPhone) {
+        const p2 = localStorage.getItem(`bsel_student_profile_${studentPhone}`);
+        if (p2) {
+          try {
+            const parsed = JSON.parse(p2);
+            const ph = sanitizeUrl(parsed.studentPhoto || parsed.photoUrl || parsed.photo_url || parsed.photo);
+            if (isRealPhoto(ph)) return ph;
+          } catch {}
+        }
+      }
+
+      // Check bsel_registered_student preview
+      const rawRegStudent = localStorage.getItem('bsel_registered_student');
+      if (rawRegStudent) {
+        try {
+          const parsed = JSON.parse(rawRegStudent);
+          const pReg = String(parsed.registrationNo || parsed.registerNumber || '').trim();
+          const pName = String(parsed.studentName || parsed.name || '').trim().toLowerCase();
+          if ((regNo && pReg === regNo) || (sNameLow && pName && (pName === sNameLow || pName.includes(sNameLow)))) {
+            const ph = sanitizeUrl(parsed.studentPhoto || parsed.photoUrl || parsed.photo_url || parsed.photo);
+            if (isRealPhoto(ph)) return ph;
+          }
+        } catch {}
+      }
+
+      // 5. Search in registered users (synced from Neon DB or admission)
       const rawUsers = localStorage.getItem('bsel_registered_users');
       if (rawUsers) {
         const users = JSON.parse(rawUsers);
@@ -217,6 +278,7 @@ export const getStudentPhotoUrl = (student, index = 0) => {
 
             if (rawIdLow && uId === rawIdLow) return true;
             if (regNo && (uReg === regNo.toLowerCase() || (cleanReg && uCleanReg === cleanReg.toLowerCase()))) return true;
+            if (studentPhone && uPhone && (uPhone === studentPhone || uPhone.endsWith(studentPhone) || studentPhone.endsWith(uPhone))) return true;
             if (digitsOnly && digitsOnly.length >= 4 && (uReg.includes(digitsOnly) || uPhone.endsWith(digitsOnly))) return true;
             if (sNameLow && uName && (uName === sNameLow || uName.includes(sNameLow) || sNameLow.includes(uName))) return true;
             return false;
@@ -224,20 +286,31 @@ export const getStudentPhotoUrl = (student, index = 0) => {
 
           if (matched) {
             const uPhoto = sanitizeUrl(
-              matched.photo_url ||
-              matched.photoUrl ||
               matched.studentPhoto ||
+              matched.photoUrl ||
+              matched.photo_url ||
               matched.photo ||
               matched.avatar ||
               matched.imageUrl
             );
-            if (uPhoto) return uPhoto;
+            if (isRealPhoto(uPhoto)) return uPhoto;
           }
         }
       }
     } catch {
       // ignore storage errors
     }
+  }
+
+  // 6. Direct fallback if student object had any photo (even sample)
+  if (typeof student === 'object') {
+    const directFallback = sanitizeUrl(
+      student.studentPhoto ||
+      student.photoUrl ||
+      student.photo_url ||
+      student.photo
+    );
+    if (directFallback) return directFallback;
   }
 
   return samplePhoto;

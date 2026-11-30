@@ -613,6 +613,8 @@ export default function Certificate({
 
     .toUpperCase();
 
+  const effectiveStudentName = (studentName || student?.studentName || student?.name || 'Candidate Name').trim();
+
   const cleanLevel = (level || 'Level 1').trim().replace(/^[:\s-]+/, '').trim();
 
   const levelDigits = cleanLevel.replace(/\D/g, '') || '1';
@@ -664,10 +666,31 @@ export default function Certificate({
 
   // Resolve consistent student photo
   const displayPhoto = React.useMemo(() => {
-    if (studentPhoto) return studentPhoto;
-    if (student?.photo_url || student?.photoUrl || student?.studentPhoto || student?.photo || student?.avatar || student?.imageUrl || student?.image) {
-      return student.photo_url || student.photoUrl || student.studentPhoto || student.photo || student.avatar || student.imageUrl || student.image;
-    }
+    const isRealPhoto = (raw) => {
+      if (!raw || typeof raw !== 'string') return false;
+      const clean = raw.trim();
+      if (!clean) return false;
+      if (SAMPLE_STUDENT_PHOTOS.includes(clean)) return false;
+      return clean.startsWith('data:') || clean.startsWith('http') || clean.startsWith('/') || clean.startsWith('blob:');
+    };
+
+    // 1. Direct photo provided in props (if real uploaded photo)
+    if (isRealPhoto(studentPhoto)) return studentPhoto;
+
+    // 2. Direct photo on student object (if real uploaded photo)
+    const direct =
+      student?.studentPhoto ||
+      student?.photoUrl ||
+      student?.photo_url ||
+      student?.photo ||
+      student?.avatar ||
+      student?.imageUrl ||
+      student?.image ||
+      student?.profilePhoto ||
+      student?.student_photo;
+    if (isRealPhoto(direct)) return direct;
+
+    // 3. Resolve from persistent DB / localStorage / cache by student identity
     const resolvedFromDb = getStudentPhotoUrl(student || {
       studentName,
       name: studentName,
@@ -675,8 +698,13 @@ export default function Certificate({
       registerNumber: registrationNo,
       admissionNo: registrationNo
     });
+    if (isRealPhoto(resolvedFromDb)) return resolvedFromDb;
+
+    // 4. If explicit studentPhoto prop was provided (even sample), respect it
+    if (studentPhoto) return studentPhoto;
     if (resolvedFromDb) return resolvedFromDb;
 
+    // 5. Fallback sample photos
     const sLow = String(studentName || '').toLowerCase();
     if (sLow.includes('alwin')) return SAMPLE_STUDENT_PHOTOS[0];
     if (sLow.includes('priya')) return SAMPLE_STUDENT_PHOTOS[1];
@@ -959,7 +987,7 @@ export default function Certificate({
       {showControls && !isRestrictedRole && (
         <div className="w-full max-w-[1024px] mb-3 bg-[#0b173b]/95 text-white p-2 sm:p-3 rounded-xl sm:rounded-2xl shadow-xl border border-[#1d3269] print:hidden flex flex-col sm:flex-row items-stretch sm:items-center justify-between gap-2 sm:gap-3">
           <div className="text-[11px] sm:text-xs font-semibold text-slate-200 truncate">
-            Official B★SEL Certificate: <strong className="text-amber-400 capitalize">{studentName || 'Candidate Name'}</strong> — <span className="text-amber-300 font-bold uppercase">{courseUpper}</span>
+            Official B★SEL Certificate: <strong className="text-amber-400">{effectiveStudentName}</strong> — <span className="text-amber-300 font-bold uppercase">{courseUpper}</span>
           </div>
 
           <div className="grid grid-cols-3 sm:flex items-center gap-1.5 sm:gap-2 w-full sm:w-auto shrink-0">
@@ -1056,55 +1084,60 @@ export default function Certificate({
             <div className="flex flex-col gap-3.5 text-xs">
 
               <label className="flex flex-col gap-1">
-
-                <span className="text-[11px] font-semibold text-slate-300">Line 1: School / Branch Name <span className="text-amber-400 font-bold">(Max 12)</span></span>
+                <span className="text-[11px] font-semibold text-slate-300 flex justify-between">
+                  <span>Line 1: School / Branch Name <span className="text-amber-400 font-bold">(Max 12)</span></span>
+                  <span className="text-amber-400 font-bold">{(headerName || '').length}/12</span>
+                </span>
                 <input
                   type="text"
                   value={headerName}
                   maxLength={12}
-
+                  placeholder="e.g. RISING STARS"
                   onChange={(e) => {
                     const val = e.target.value.slice(0, 12);
                     setHeaderName(val);
                     saveHeader({ name: val });
                   }}
-
                   className="px-3 py-2 bg-slate-950 border border-slate-700 rounded-lg text-white uppercase font-bold focus:outline-none focus:border-amber-400"
-
                 />
-
               </label>
 
               <label className="flex flex-col gap-1">
-
-                <span className="text-[11px] font-semibold text-slate-300">Line 2: Subtitle / Division <span className="text-amber-400 font-bold">(Max 22)</span></span>
+                <span className="text-[11px] font-semibold text-slate-300 flex justify-between">
+                  <span>Line 2: Subtitle / Division <span className="text-amber-400 font-bold">(Max 22)</span></span>
+                  <span className="text-amber-400 font-bold">{(headerSubtitle || '').length}/22</span>
+                </span>
                 <input
                   type="text"
                   value={headerSubtitle}
                   maxLength={22}
-
-                  onChange={(e) => { setHeaderSubtitle(e.target.value); saveHeader({ subtitle: e.target.value }); }}
-
+                  placeholder="e.g. VISION FOUNDATION"
+                  onChange={(e) => {
+                    const val = e.target.value.slice(0, 22);
+                    setHeaderSubtitle(val);
+                    saveHeader({ subtitle: val });
+                  }}
                   className="px-3 py-2 bg-slate-950 border border-slate-700 rounded-lg text-white uppercase focus:outline-none focus:border-amber-400"
-
                 />
-
               </label>
 
               <label className="flex flex-col gap-1">
-
-                <span className="text-[11px] font-semibold text-slate-300">Line 3: Motto / Tagline <span className="text-amber-400 font-bold">(Max 30)</span></span>
+                <span className="text-[11px] font-semibold text-slate-300 flex justify-between">
+                  <span>Line 3: Motto / Tagline <span className="text-amber-400 font-bold">(Max 45)</span></span>
+                  <span className="text-amber-400 font-bold">{(headerMotto || '').length}/45</span>
+                </span>
                 <input
                   type="text"
                   value={headerMotto}
-                  maxLength={30}
-
-                  onChange={(e) => { setHeaderMotto(e.target.value); saveHeader({ motto: e.target.value }); }}
-
+                  maxLength={45}
+                  placeholder="e.g. EDUCATION • EMPOWERMENT • EXCELLENCE"
+                  onChange={(e) => {
+                    const val = e.target.value.slice(0, 45);
+                    setHeaderMotto(val);
+                    saveHeader({ motto: val });
+                  }}
                   className="px-3 py-2 bg-slate-950 border border-slate-700 rounded-lg text-white uppercase focus:outline-none focus:border-amber-400"
-
                 />
-
               </label>
 
               <div className="grid grid-cols-1 sm:grid-cols-2 gap-3 pt-2 border-t border-slate-800">
@@ -1321,8 +1354,8 @@ export default function Certificate({
               <text x="31" y="16" textAnchor="middle" fontFamily="Georgia, serif" fontSize="12.5" fontWeight="700" fill={NAVY} fillOpacity="0.08">B★SEL</text>
             </pattern>
 
-            <pattern id="bsel-strip" x="24" y="134" width="88" height="22" patternUnits="userSpaceOnUse">
-              <text x="44" y="15.5" textAnchor="middle" fontFamily="Arial, sans-serif" fontSize="11" fontWeight="800" fill="#ebd287" letterSpacing="0.8">B ★ S E L</text>
+            <pattern id="bsel-strip" x="24" y="134" width="75.077" height="22" patternUnits="userSpaceOnUse">
+              <text x="37.54" y="15.5" textAnchor="middle" fontFamily="Arial, sans-serif" fontSize="11" fontWeight="800" fill="#ebd287" letterSpacing="0.5">B ★ S E L</text>
             </pattern>
 
           </defs>
@@ -1409,53 +1442,61 @@ export default function Certificate({
             style={{ cursor: isEditable ? 'pointer' : 'default' }}
             title={isEditable ? "Click to customize School Details & Logo" : undefined}
           >
-            {/* School / Branch Name (Line 1: fontSize 31) */}
+            {/* School / Branch Name (Line 1: right-aligned) */}
             {headerName && (
               <text
-                x={headerLogo ? "722" : "740"}
+                x="870"
                 y="76"
-                textAnchor="middle"
+                textAnchor="end"
                 fontFamily="'Cinzel', 'Outfit', 'Plus Jakarta Sans', Georgia, 'Times New Roman', serif"
                 fontWeight="900"
-                fontSize="31"
+                fontSize={(headerName || '').length > 10 ? "27" : "31"}
                 fill={NAVY}
-                letterSpacing="2"
+                letterSpacing={(headerName || '').length > 10 ? "1.5" : "2"}
               >
                 {(headerName || '').slice(0, 12).toUpperCase()}
               </text>
             )}
 
-            {/* Subtitle / Division (Line 2: exactly matching left side size 13.5 and letterSpacing 3.2) */}
+            {/* Subtitle / Division (Line 2: right-aligned) */}
             {headerSubtitle && (
               <text
-                x={headerLogo ? "722" : "740"}
+                x="870"
                 y="98"
-                textAnchor="middle"
+                textAnchor="end"
                 fontFamily="'Cinzel', 'Outfit', 'Plus Jakarta Sans', Georgia, 'Times New Roman', serif"
                 fontWeight="800"
-                fontSize="13.5"
+                fontSize={(headerSubtitle || '').length > 18 ? "12" : "13.5"}
                 fill={NAVY}
-                letterSpacing="3.2"
+                letterSpacing={(headerSubtitle || '').length > 18 ? "2.2" : "3.2"}
               >
-                {headerSubtitle.toUpperCase()}
+                {(headerSubtitle || '').slice(0, 22).toUpperCase()}
               </text>
             )}
 
-            {/* Motto / Tagline (Line 3: exactly matching left side size 10 and letterSpacing 0.8) */}
-            {headerMotto && (
-              <text
-                x={headerLogo ? "722" : "740"}
-                y="117"
-                textAnchor="middle"
-                fontFamily="'Cinzel', 'Outfit', 'Plus Jakarta Sans', Georgia, 'Times New Roman', serif"
-                fontWeight="700"
-                fontSize="10"
-                fill={NAVY}
-                letterSpacing="0.8"
-              >
-                {headerMotto.toUpperCase()}
-              </text>
-            )}
+            {/* Motto / Tagline (Line 3: right-aligned) */}
+            {headerMotto && (() => {
+              const mottoText = (headerMotto || '').slice(0, 45).toUpperCase();
+              const len = mottoText.length;
+              const fSize = len > 38 ? 7.5 : len > 30 ? 8.5 : 10;
+              const lSpace = len > 38 ? 0.2 : len > 30 ? 0.4 : 0.8;
+              const needsWidthFit = len > 36;
+              return (
+                <text
+                  x="870"
+                  y="117"
+                  textAnchor="end"
+                  fontFamily="'Cinzel', 'Outfit', 'Plus Jakarta Sans', Georgia, 'Times New Roman', serif"
+                  fontWeight="700"
+                  fontSize={fSize}
+                  fill={NAVY}
+                  letterSpacing={lSpace}
+                  {...(needsWidthFit ? { textLength: '295', lengthAdjust: 'spacing' } : {})}
+                >
+                  {mottoText}
+                </text>
+              );
+            })()}
 
             {/* School Logo */}
             {headerLogo ? (
@@ -1715,10 +1756,10 @@ export default function Certificate({
             fontFamily="Georgia, serif"
             fontStyle="italic"
             fontWeight="700"
-            fontSize={studentName && studentName.length > 22 ? (studentName.length > 30 ? '19' : '21') : '24'}
-            fill={NAVY}
+            fontSize={effectiveStudentName && effectiveStudentName.length > 22 ? (effectiveStudentName.length > 30 ? '19' : '21') : '24'}
+            fill="#000000"
           >
-            {studentName || 'Candidate Name'}
+            {effectiveStudentName}
           </text>
 
           <line x1="261" y1="295" x2="763" y2="295" stroke={NAVY} strokeWidth="1.8" />
@@ -1745,7 +1786,7 @@ export default function Certificate({
             fontWeight="900"
             fontSize={courseFontSize}
             letterSpacing="2.5"
-            fill={NAVY}
+            fill="#000000"
           >
             {courseUpper}
           </text>
@@ -1778,7 +1819,7 @@ export default function Certificate({
 
           <polygon points="512,490 519,498 512,506 505,498" fill={GOLD} />
 
-          <g fontFamily="'Times New Roman', Times, serif" fontWeight="700" fontSize="15" fill={NAVY}>
+          <g fontFamily="'Times New Roman', Times, serif" fontWeight="700" fontSize="15">
 
             {leftRows.map((row, i) => {
               const y = [464, 485, 507, 528, 550][i];
@@ -1786,11 +1827,12 @@ export default function Certificate({
               const valLen = row.value ? String(row.value).length : 0;
               return (
                 <g key={i}>
-                  {row.label && <text x="82" y={y}>{row.label}</text>}
-                  {row.label && <text x="213" y={y} textAnchor="middle">:</text>}
+                  {row.label && <text x="82" y={y} fill={NAVY}>{row.label}</text>}
+                  {row.label && <text x="213" y={y} textAnchor="middle" fill={NAVY}>:</text>}
                   <text
                     x="232"
                     y={y}
+                    fill="#000000"
                     {...(valLen > 35
                       ? {
                           textLength: '265',
@@ -1808,12 +1850,13 @@ export default function Certificate({
               const y = [464, 485, 507, 528, 550][i];
               return (
                 <g key={i}>
-                  {row.label && <text x="533" y={y}>{row.label}</text>}
-                  {row.label && <text x="664" y={y} textAnchor="middle">:</text>}
+                  {row.label && <text x="533" y={y} fill={NAVY}>{row.label}</text>}
+                  {row.label && <text x="664" y={y} textAnchor="middle" fill={NAVY}>:</text>}
                   {row.value && (
                     <text
                       x="683"
                       y={y}
+                      fill="#000000"
                       {...(row.value.length > 35
                         ? {
                             textLength: '260',

@@ -282,18 +282,18 @@ export default function SchoolCertificateBrandingModal({
             <div>
               <div className="flex items-center justify-between mb-1">
                 <label className="text-[11px] font-bold text-slate-700">
-                  Line 3: Motto / Tagline <span className="text-amber-700 font-bold">(Max 30)</span>
+                  Line 3: Motto / Tagline <span className="text-amber-700 font-bold">(Max 45)</span>
                 </label>
                 <span className="text-[10px] text-slate-500 font-mono">
-                  {headerMotto.length}/30
+                  {headerMotto.length}/45
                 </span>
               </div>
               <input
                 type="text"
-                maxLength={30}
+                maxLength={45}
                 value={headerMotto}
                 onChange={(e) => {
-                  setHeaderMotto(e.target.value.slice(0, 30).toUpperCase());
+                  setHeaderMotto(e.target.value.slice(0, 45).toUpperCase());
                   setIsSaved(false);
                 }}
                 placeholder="e.g. KNOWLEDGE • CHARACTER • SERVICE"

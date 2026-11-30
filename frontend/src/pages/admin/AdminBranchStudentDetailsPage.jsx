@@ -885,7 +885,7 @@ export default function AdminBranchStudentDetailsPage({
         ? item.certificateNo
         : `BSEL/${coursePrefix}/L${cleanLevel}/${seqDigits}`;
 
-      const photo = item.studentPhoto || item.photoUrl || item.photo_url || item.photo || getStudentPhotoUrl(item, index) || null;
+      const photo = getStudentPhotoUrl(item, index) || item.studentPhoto || item.photoUrl || item.photo_url || item.photo || null;
 
       const safeStudent = (item.studentName || item.name || 'Student').trim().replace(/[^a-zA-Z0-9]/g, '_');
       const safeRegNo = (regNo || 'REG').trim().replace(/[^a-zA-Z0-9]/g, '_');
@@ -915,7 +915,11 @@ export default function AdminBranchStudentDetailsPage({
         issueDate: item.submitted ? item.submitted.split(' ')[0] : '05-10-2026',
         certificateType: 'COMPLETION',
         studentPhoto: photo,
-        student: item,
+        student: {
+          ...item,
+          studentPhoto: photo,
+          photoUrl: photo,
+        },
       };
 
       const subjects = hasSavedMarks && savedSheet?.subjects?.length ? savedSheet.subjects : getCourseSubjectModules(courseName);

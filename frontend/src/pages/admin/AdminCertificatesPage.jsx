@@ -5,7 +5,7 @@ import {
   ExternalLink
 } from 'lucide-react';
 import Certificate from '../../components/Certificate';
-import { resolveStudentGrade } from '../../utils/studentDataHelpers';
+import { resolveStudentGrade, getStudentPhotoUrl } from '../../utils/studentDataHelpers';
 
 export default function AdminCertificatesPage({
   certData = {},
@@ -17,12 +17,13 @@ export default function AdminCertificatesPage({
   setVerifyResult,
   handleVerifyCertificate
 }) {
+  const currentStudent = certData?.student || certData;
   const safeCert = {
     studentName: certData?.studentName || 'Candidate Name',
     courseName: certData?.courseName || 'Course Name',
     programPrefix: certData?.programPrefix || 'MINDSPARC',
     level: certData?.level || 'Level 1',
-    grade: resolveStudentGrade(certData?.student || certData, certData?.grade) || certData?.grade || '',
+    grade: resolveStudentGrade(currentStudent, certData?.grade) || certData?.grade || '',
     duration: certData?.duration || '6 Months',
     registrationNo: certData?.registrationNo || 'REG-001',
     certificateNo: certData?.certificateNo || 'BSEL/CERT/001',
@@ -32,6 +33,7 @@ export default function AdminCertificatesPage({
     issueDate: certData?.issueDate || '01-01-2026',
     certificateType: certData?.certificateType || 'COMPLETION',
     studentPhoto:
+      getStudentPhotoUrl(currentStudent) ||
       certData?.studentPhoto ||
       certData?.photoUrl ||
       certData?.photo_url ||
@@ -40,7 +42,7 @@ export default function AdminCertificatesPage({
       certData?.student?.photoUrl ||
       certData?.student?.photo_url ||
       null,
-    student: certData?.student || certData
+    student: currentStudent
   };
 
   return (

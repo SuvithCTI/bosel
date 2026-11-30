@@ -913,6 +913,34 @@ export const registerStudentAccount = async (formData) => {
   };
 
   try {
+    const photoToPersist = formData.studentPhoto || formData.photoUrl || formData.photoPreview || formData.photo;
+    if (photoToPersist && typeof window !== 'undefined') {
+      try {
+        const cleanRegs = allRegNumbers.map(r => String(r || '').trim()).filter(Boolean);
+        cleanRegs.forEach(r => {
+          localStorage.setItem(`bsel_photo_${r}`, photoToPersist);
+          localStorage.setItem(`bsel_photo_${r.replace(/[^a-zA-Z0-9]/g, '')}`, photoToPersist);
+        });
+        if (newUserId) {
+          localStorage.setItem(`bsel_photo_${newUserId}`, photoToPersist);
+          localStorage.setItem(`bsel_photo_${newUserId.toLowerCase()}`, photoToPersist);
+        }
+        if (cleanMobile) {
+          localStorage.setItem(`bsel_photo_${cleanMobile}`, photoToPersist);
+        }
+        if (studentFullName) {
+          localStorage.setItem(`bsel_photo_${studentFullName.toLowerCase().trim()}`, photoToPersist);
+        }
+        if (!window.__bsel_photo_cache) window.__bsel_photo_cache = new Map();
+        cleanRegs.forEach(r => window.__bsel_photo_cache.set(r, photoToPersist));
+        if (newUserId) window.__bsel_photo_cache.set(newUserId, photoToPersist);
+        if (cleanMobile) window.__bsel_photo_cache.set(cleanMobile, photoToPersist);
+        if (studentFullName) window.__bsel_photo_cache.set(studentFullName.toLowerCase().trim(), photoToPersist);
+      } catch (ePhoto) {
+        console.warn('[authStorage] Could not cache individual photo:', ePhoto);
+      }
+    }
+
     safeSaveUsersToLocalStorage(updatedUsers);
     if (typeof window !== 'undefined') {
       window.dispatchEvent(new Event('bsel_users_updated'));
@@ -954,7 +982,9 @@ export const registerStudentAccount = async (formData) => {
       centreCode: String(Math.floor(100000 + Math.random() * 900000)),
       centreAddress: newUser.address || 'Chennai, Tamil Nadu',
       issueDate: new Date().toLocaleDateString('en-GB', { day: '2-digit', month: '2-digit', year: 'numeric' }).replace(/\//g, '-'),
-      certificateType: 'COURSE'
+      certificateType: 'COURSE',
+      studentPhoto: photoToPersist || null,
+      photoUrl: photoToPersist || null,
     };
     try {
       localStorage.setItem('bsel_registered_student', JSON.stringify(certificateStudent));

@@ -1081,8 +1081,11 @@ export default function AdminDashboard({ setActivePage, onLogout, onOpenCertific
       centreAddress: branchDetails.centreAddress,
       issueDate: student.enrolmentDate || '05-10-2026',
       certificateType: 'COMPLETION',
-      studentPhoto: getStudentPhotoUrl(student) || student.studentPhoto || null,
-      student: student
+      studentPhoto: getStudentPhotoUrl(student) || student.studentPhoto || student.photoUrl || student.photo_url || null,
+      student: {
+        ...student,
+        studentPhoto: getStudentPhotoUrl(student) || student.studentPhoto || student.photoUrl || student.photo_url || null,
+      }
     };
 
     setCertData(studentCertData);
