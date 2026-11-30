@@ -10,7 +10,6 @@ import {
   BellRing,
   Clock,
   X,
-  Award,
   BookOpen,
   GraduationCap,
   Globe,
@@ -57,7 +56,6 @@ export default function StudentDashboard({
   onLogout,
   onVisitWebsite,
   onUpdateStudent,
-  onViewCertificate,
 }) {
   const [activeSection, setActiveSection] = useState('course');
   const [currentHour, setCurrentHour] = useState(() => new Date().getHours());
@@ -87,9 +85,6 @@ export default function StudentDashboard({
     useState(false);
 
   const [receiptsPopupOpen, setReceiptsPopupOpen] =
-    useState(false);
-
-  const [certificatePopupOpen, setCertificatePopupOpen] =
     useState(false);
 
   const [notificationPopupOpen, setNotificationPopupOpen] =
@@ -309,17 +304,6 @@ export default function StudentDashboard({
     setReceiptsPopupOpen(false);
   };
 
-  const openCertificates = () => {
-    setProfileMenuOpen(false);
-    setNotificationMenuOpen(false);
-    setMobileMenuOpen(false);
-    setCertificatePopupOpen(true);
-  };
-
-  const closeCertificatesPopup = () => {
-    setCertificatePopupOpen(false);
-  };
-
   // Update a notification's read status.
   const saveNotifications = (updatedNotifications) => {
     setNotifications(updatedNotifications);
@@ -391,7 +375,6 @@ export default function StudentDashboard({
         return (
           <StudentCourse
             student={student}
-            onViewCertificate={onViewCertificate}
           />
         );
     }
@@ -832,16 +815,6 @@ export default function StudentDashboard({
               >
                 <Receipt className="h-5 w-5 text-emerald-700" />
                 <span>Receipts / Bills</span>
-                <ChevronRight className="ml-auto h-4 w-4" />
-              </button>
-
-              <button
-                type="button"
-                onClick={openCertificates}
-                className="mt-1 flex w-full items-center gap-3 rounded-xl px-4 py-3.5 text-left text-sm font-bold text-slate-700 transition hover:bg-amber-50 hover:text-blue-950"
-              >
-                <Award className="h-5 w-5 text-amber-600" />
-                <span>Certificates</span>
                 <ChevronRight className="ml-auto h-4 w-4" />
               </button>
 

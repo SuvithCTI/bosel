@@ -815,7 +815,7 @@ export default function AdminBranchWorksheetPage({
             </span>
           </div>
 
-          {filteredStudents.map((student) => {
+          {filteredStudents.map((student, idx) => {
             const scopeKey = getStudentScopeKey(student);
             const slots = getStudentWorksheets(scopeKey);
             const uploadedCount = slots.filter((s) => s.file && s.file.url).length;
@@ -841,8 +841,9 @@ export default function AdminBranchWorksheetPage({
                   {/* Left: Student Details */}
                   <div className="flex items-center gap-3.5 min-w-0">
                     <StudentAvatar
-                      src={student.photoUrl || student.photo || student.studentPhoto}
-                      initials={(student.studentName || student.name || 'S').trim().charAt(0).toUpperCase()}
+                      student={student}
+                      index={idx}
+                      src={student.photo_url || student.photoUrl || student.studentPhoto || student.photo}
                       className="w-11 h-11 ring-2 ring-amber-300 text-sm font-black shadow-xs shrink-0"
                     />
                     <div className="min-w-0">

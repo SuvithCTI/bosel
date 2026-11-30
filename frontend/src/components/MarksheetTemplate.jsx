@@ -60,7 +60,7 @@ const LABELS = [
   'Course',
   'Level',
   'Duration',
-  'School / Exam Centre',
+  'Exam Centre',
   'Address',
 ];
 

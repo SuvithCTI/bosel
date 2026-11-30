@@ -1169,6 +1169,46 @@ export default function StaffStudentDetailsPage({
     showToast(`Opening merged Certificate & Marksheet for ${item.studentName || item.name || 'Candidate'}...`);
   };
 
+  const handleSingleMarksheet = (item) => {
+    const activeLvl = getStudentCurrentLevel(item);
+    const enriched = { ...item, grade: activeLvl, level: activeLvl, courseLevel: activeLvl };
+    if (handleOpenMarksheet) {
+      handleOpenMarksheet(enriched);
+    } else {
+      const packages = buildStudentPackages([enriched]);
+      const modalData = {
+        students: packages,
+        autoDownload: false,
+        initialView: 'marksheet'
+      };
+      if (setViewingMergedPdfStudent) {
+        setViewingMergedPdfStudent(modalData);
+      } else {
+        setLocalMergedPdfData(modalData);
+      }
+    }
+  };
+
+  const handleSingleCertificate = (item) => {
+    const activeLvl = getStudentCurrentLevel(item);
+    const enriched = { ...item, grade: activeLvl, level: activeLvl, courseLevel: activeLvl };
+    if (handleOpenCertForStudent) {
+      handleOpenCertForStudent(enriched);
+    } else {
+      const packages = buildStudentPackages([enriched]);
+      const modalData = {
+        students: packages,
+        autoDownload: false,
+        initialView: 'certificate'
+      };
+      if (setViewingMergedPdfStudent) {
+        setViewingMergedPdfStudent(modalData);
+      } else {
+        setLocalMergedPdfData(modalData);
+      }
+    }
+  };
+
   return (
     <div className="space-y-6 text-slate-900 pb-12 animate-in fade-in duration-300">
 
@@ -1450,11 +1490,14 @@ export default function StaffStudentDetailsPage({
                     </th>
                   )}
                   <th className="py-3 px-4">STUDENT DETAILS</th>
+                  {/* Mobile View: DOCUMENTS appears right after Student Details */}
+                  <th className="sm:hidden py-3 px-3 text-center whitespace-nowrap">DOCUMENTS</th>
                   <th className="py-3 px-3">PARENT & CONTACT</th>
                   <th className="py-3 px-3">CATEGORY</th>
                   <th className="py-3 px-3">CLASS</th>
                   <th className="py-3 px-3">COURSE NAME</th>
-                  <th className="py-3 px-3 text-center">LEVEL DOCUMENTS</th>
+                  {/* Desktop View: LEVEL DOCUMENTS appears at the end */}
+                  <th className="hidden sm:table-cell py-3 px-3 text-center whitespace-nowrap">LEVEL DOCUMENTS</th>
                 </tr>
               </thead>
 
@@ -1552,8 +1595,64 @@ export default function StaffStudentDetailsPage({
                                   {item.admissionNo || item.registerNumber || item.userId}
                                 </span>
                               </div>
+                              {/* Mobile Quick Action Buttons: Marksheet & Certificate right near profile pic */}
+                              <div className="sm:hidden flex items-center gap-1.5 mt-1.5" onClick={(e) => e.stopPropagation()}>
+                                <button
+                                  type="button"
+                                  onClick={() => handleSingleMarksheet(item)}
+                                  className="px-2 py-0.5 bg-[#0c234b] hover:bg-[#081d3d] active:scale-95 text-white text-[10px] font-black rounded-md inline-flex items-center gap-1 shadow-2xs cursor-pointer transition"
+                                  title="Print marksheet"
+                                >
+                                  <FileText className="w-2.5 h-2.5 text-amber-300" />
+                                  <span>Marksheet</span>
+                                </button>
+                                <button
+                                  type="button"
+                                  onClick={() => handleSingleCertificate(item)}
+                                  className="px-2 py-0.5 bg-[#0c234b] hover:bg-[#081d3d] active:scale-95 text-white text-[10px] font-black rounded-md inline-flex items-center gap-1 shadow-2xs cursor-pointer transition"
+                                  title="Print certificate"
+                                >
+                                  <Award className="w-2.5 h-2.5 text-sky-400" />
+                                  <span>Certificate</span>
+                                </button>
+                              </div>
                             </div>
                           </div>
+                        </td>
+
+                        {/* Mobile: DOCUMENTS Column immediately following Student Details */}
+                        <td className="sm:hidden py-3 px-3 text-center whitespace-nowrap" onClick={(e) => e.stopPropagation()}>
+                          {(() => {
+                            const activeLvl = getStudentCurrentLevel(item);
+                            return (
+                              <div className="inline-flex items-center gap-1.5 justify-center">
+                                <span
+                                  className="px-2 py-0.5 text-[10px] font-black bg-slate-100 text-slate-800 border border-slate-300 rounded-md select-none"
+                                  title={`Official Admission Level: ${activeLvl}`}
+                                >
+                                  {activeLvl}
+                                </span>
+                                <button
+                                  type="button"
+                                  onClick={() => handleSingleMarksheet(item)}
+                                  className="px-2.5 py-1 bg-[#0c234b] hover:bg-[#081d3d] active:scale-95 text-white text-[10.5px] font-black rounded-lg transition shadow-2xs inline-flex items-center gap-1 cursor-pointer"
+                                  title="Print marksheet"
+                                >
+                                  <FileText className="w-3 h-3 text-amber-300" />
+                                  <span>Marksheet</span>
+                                </button>
+                                <button
+                                  type="button"
+                                  onClick={() => handleSingleCertificate(item)}
+                                  className="px-2.5 py-1 bg-[#0c234b] hover:bg-[#081d3d] active:scale-95 text-white text-[10.5px] font-black rounded-lg transition shadow-2xs inline-flex items-center gap-1 cursor-pointer"
+                                  title="Print certificate"
+                                >
+                                  <Award className="w-3 h-3 text-sky-400" />
+                                  <span>Certificate</span>
+                                </button>
+                              </div>
+                            );
+                          })()}
                         </td>
 
                         {/* 3. PARENT & CONTACT */}
@@ -1592,8 +1691,8 @@ export default function StaffStudentDetailsPage({
                           {item.courseName || item.program || 'Course'}
                         </td>
 
-                        {/* 7. LEVEL DOCUMENTS (Fixed Admission Level + Merged + Separate Marksheet & Certificate) */}
-                        <td className="py-3 px-3 text-center whitespace-nowrap">
+                        {/* 7. LEVEL DOCUMENTS (Desktop view: at the end) */}
+                        <td className="hidden sm:table-cell py-3 px-3 text-center whitespace-nowrap">
                           {(() => {
                             const activeLvl = getStudentCurrentLevel(item);
                             return (
@@ -1610,24 +1709,7 @@ export default function StaffStudentDetailsPage({
                                 {/* Separate Marksheet Button */}
                                 <button
                                   type="button"
-                                  onClick={() => {
-                                    const enriched = { ...item, grade: activeLvl, level: activeLvl, courseLevel: activeLvl };
-                                    if (handleOpenMarksheet) {
-                                      handleOpenMarksheet(enriched);
-                                    } else {
-                                      const packages = buildStudentPackages([enriched]);
-                                      const modalData = {
-                                        students: packages,
-                                        autoDownload: false,
-                                        initialView: 'marksheet'
-                                      };
-                                      if (setViewingMergedPdfStudent) {
-                                        setViewingMergedPdfStudent(modalData);
-                                      } else {
-                                        setLocalMergedPdfData(modalData);
-                                      }
-                                    }
-                                  }}
+                                  onClick={() => handleSingleMarksheet(item)}
                                   className="px-2.5 py-1 bg-[#0c234b] hover:bg-[#081d3d] active:scale-95 text-white text-[11px] font-black rounded-lg transition shadow-2xs inline-flex items-center gap-1 cursor-pointer"
                                   title="Print marksheet separately"
                                 >
@@ -1638,24 +1720,7 @@ export default function StaffStudentDetailsPage({
                                 {/* Separate Certificate Button */}
                                 <button
                                   type="button"
-                                  onClick={() => {
-                                    const enriched = { ...item, grade: activeLvl, level: activeLvl, courseLevel: activeLvl };
-                                    if (handleOpenCertForStudent) {
-                                      handleOpenCertForStudent(enriched);
-                                    } else {
-                                      const packages = buildStudentPackages([enriched]);
-                                      const modalData = {
-                                        students: packages,
-                                        autoDownload: false,
-                                        initialView: 'certificate'
-                                      };
-                                      if (setViewingMergedPdfStudent) {
-                                        setViewingMergedPdfStudent(modalData);
-                                      } else {
-                                        setLocalMergedPdfData(modalData);
-                                      }
-                                    }
-                                  }}
+                                  onClick={() => handleSingleCertificate(item)}
                                   className="px-2.5 py-1 bg-[#0c234b] hover:bg-[#081d3d] active:scale-95 text-white text-[11px] font-black rounded-lg transition shadow-2xs inline-flex items-center gap-1 cursor-pointer"
                                   title="Print certificate separately"
                                 >
