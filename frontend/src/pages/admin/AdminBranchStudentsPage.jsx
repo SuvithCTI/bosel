@@ -6,6 +6,7 @@ import {
   Phone,
   CheckCircle2,
   Clock,
+  FileCheck,
   GraduationCap,
   Receipt,
   Ticket,
