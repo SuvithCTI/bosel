@@ -642,7 +642,7 @@ export default function MarksheetTemplate({
       )}
 
       {/* ---------- Grade Card heading ---------- */}
-      <SectionTitle x={197} y={440} w={331} h={22} fill={GOLD} text="GRADE CARD & RESULT" />
+      <SectionTitle x={197} y={440} w={331} h={22} fill={NAVY} text="GRADE CARD & RESULT" />
 
       {/* ---------- Subjects & Marks table ---------- */}
       {/* Transparent body: the background watermark shows through the grid */}
@@ -944,7 +944,7 @@ export default function MarksheetTemplate({
       </text>
 
       {/* Principal / signature area, aligned to the table's left edge */}
-      <text x={TABLE_LEFT + 3} y="989" fontFamily={SERIF} fontWeight="bold" fontSize="12" fill={NAVY}>
+      <text x={TABLE_LEFT + 10} y="989" fontFamily={SERIF} fontWeight="bold" fontSize="12" fill={NAVY}>
         Center Director / Principal
       </text>
 
