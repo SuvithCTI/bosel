@@ -34,7 +34,7 @@ import {
   writeMarksheets,
   saveStudentMarksheet,
 } from '../../utils/marksheetStorage';
-import { getRegisteredUsers } from '../../utils/authStorage';
+import { getRegisteredUsers, getActiveSession } from '../../utils/authStorage';
 import { isStudentUser } from '../../utils/studentValidator';
 import { exportPdfFromElement } from '../../utils/pdfExport';
 import { getStudentPhotoUrl } from '../../utils/studentDataHelpers';
@@ -737,6 +737,9 @@ export default function BranchStudentMarksheetPage({
   subtitle = null,
 }) {
   const scopeKey = entityId || entityName || activeBranch || 'default';
+  const sessionUser = getActiveSession();
+  const userRole = (sessionUser?.role || '').toLowerCase();
+  const isRestrictedRole = userRole === 'school' || userRole === 'staff' || userRole === 'franchise' || portalType === 'school' || portalType === 'franchise';
   const [searchId, setSearchId] = useState('');
   const [student, setStudent] = useState(null);
 
@@ -1954,40 +1957,44 @@ export default function BranchStudentMarksheetPage({
             </div>
           </div>
 
-          <div className="grid grid-cols-2 sm:grid-cols-4 gap-2 shrink-0">
-            <button
-              type="button"
-              onClick={handleDownloadTablePdf}
-              disabled={!hasList || isExportingTable}
-              className="px-3 py-1.5 sm:py-2 rounded-xl bg-amber-500 hover:bg-amber-400 text-slate-950 text-xs font-bold flex items-center justify-center gap-1.5 shadow-xs transition-all active:scale-95 disabled:opacity-40 disabled:cursor-not-allowed"
-            >
-              {isExportingTable ? (
-                <Loader2 className="w-3.5 h-3.5 animate-spin" />
-              ) : (
-                <Download className="w-3.5 h-3.5" />
-              )}
-              {isExportingTable ? 'Working...' : 'Table PDF'}
-            </button>
+          <div className="flex items-center gap-2 shrink-0 flex-wrap sm:flex-nowrap">
+            {!isRestrictedRole && (
+              <>
+                <button
+                  type="button"
+                  onClick={handleDownloadTablePdf}
+                  disabled={!hasList || isExportingTable}
+                  className="px-3 py-1.5 sm:py-2 rounded-xl bg-amber-500 hover:bg-amber-400 text-slate-950 text-xs font-bold flex items-center justify-center gap-1.5 shadow-xs transition-all active:scale-95 disabled:opacity-40 disabled:cursor-not-allowed"
+                >
+                  {isExportingTable ? (
+                    <Loader2 className="w-3.5 h-3.5 animate-spin" />
+                  ) : (
+                    <Download className="w-3.5 h-3.5" />
+                  )}
+                  {isExportingTable ? 'Working...' : 'Table PDF'}
+                </button>
 
-            <button
-              type="button"
-              onClick={handleDownloadTableWord}
-              disabled={!hasList}
-              className="px-3 py-1.5 sm:py-2 rounded-xl bg-gradient-to-r from-[#0c234b] to-[#163e7c] hover:from-[#0a1c3d] hover:to-[#123366] text-white text-xs font-bold flex items-center justify-center gap-1.5 shadow-xs transition-all active:scale-95 disabled:opacity-40 disabled:cursor-not-allowed"
-            >
-              <FileText className="w-3.5 h-3.5 text-sky-300" />
-              Table Word
-            </button>
+                <button
+                  type="button"
+                  onClick={handleDownloadTableWord}
+                  disabled={!hasList}
+                  className="px-3 py-1.5 sm:py-2 rounded-xl bg-gradient-to-r from-[#0c234b] to-[#163e7c] hover:from-[#0a1c3d] hover:to-[#123366] text-white text-xs font-bold flex items-center justify-center gap-1.5 shadow-xs transition-all active:scale-95 disabled:opacity-40 disabled:cursor-not-allowed"
+                >
+                  <FileText className="w-3.5 h-3.5 text-sky-300" />
+                  Table Word
+                </button>
 
-            <button
-              type="button"
-              onClick={handlePrintTable}
-              disabled={!hasList}
-              className="px-3 py-1.5 sm:py-2 rounded-xl bg-white border border-slate-200 hover:border-slate-300 text-[#0c234b] text-xs font-bold flex items-center justify-center gap-1.5 hover:bg-slate-50 shadow-xs transition-all active:scale-95 disabled:opacity-40 disabled:cursor-not-allowed"
-            >
-              <Printer className="w-3.5 h-3.5 text-slate-500" />
-              Print Table
-            </button>
+                <button
+                  type="button"
+                  onClick={handlePrintTable}
+                  disabled={!hasList}
+                  className="px-3 py-1.5 sm:py-2 rounded-xl bg-white border border-slate-200 hover:border-slate-300 text-[#0c234b] text-xs font-bold flex items-center justify-center gap-1.5 hover:bg-slate-50 shadow-xs transition-all active:scale-95 disabled:opacity-40 disabled:cursor-not-allowed"
+                >
+                  <Printer className="w-3.5 h-3.5 text-slate-500" />
+                  Print Table
+                </button>
+              </>
+            )}
 
             <button
               type="button"
@@ -2243,39 +2250,41 @@ export default function BranchStudentMarksheetPage({
               </button>
             </div>
 
-            <div className="px-3 py-2 border-b border-slate-100 grid grid-cols-3 gap-1.5 no-print">
-              <button
-                type="button"
-                onClick={handleExportPdf}
-                disabled={isExporting}
-                className="px-2 py-1.5 rounded-lg bg-amber-500 hover:bg-amber-400 text-slate-950 text-[10px] sm:text-xs font-black flex items-center justify-center gap-1.5 transition disabled:opacity-50 disabled:cursor-not-allowed"
-              >
-                {isExporting ? (
-                  <Loader2 className="w-3.5 h-3.5 animate-spin" />
-                ) : (
-                  <Download className="w-3.5 h-3.5" />
-                )}
-                {isExporting ? 'Downloading...' : 'Download PDF'}
-              </button>
+            {!isRestrictedRole && (
+              <div className="px-3 py-2 border-b border-slate-100 grid grid-cols-3 gap-1.5 no-print">
+                <button
+                  type="button"
+                  onClick={handleExportPdf}
+                  disabled={isExporting}
+                  className="px-2 py-1.5 rounded-lg bg-amber-500 hover:bg-amber-400 text-slate-950 text-[10px] sm:text-xs font-black flex items-center justify-center gap-1.5 transition disabled:opacity-50 disabled:cursor-not-allowed"
+                >
+                  {isExporting ? (
+                    <Loader2 className="w-3.5 h-3.5 animate-spin" />
+                  ) : (
+                    <Download className="w-3.5 h-3.5" />
+                  )}
+                  {isExporting ? 'Downloading...' : 'Download PDF'}
+                </button>
 
-              <button
-                type="button"
-                onClick={handleExportWord}
-                className="px-2 py-1.5 rounded-lg bg-[#163e7c] hover:bg-[#1f54a6] text-white text-[10px] sm:text-xs font-black flex items-center justify-center gap-1.5 transition"
-              >
-                <FileText className="w-3.5 h-3.5" />
-                Download Word
-              </button>
+                <button
+                  type="button"
+                  onClick={handleExportWord}
+                  className="px-2 py-1.5 rounded-lg bg-[#163e7c] hover:bg-[#1f54a6] text-white text-[10px] sm:text-xs font-black flex items-center justify-center gap-1.5 transition"
+                >
+                  <FileText className="w-3.5 h-3.5" />
+                  Download Word
+                </button>
 
-              <button
-                type="button"
-                onClick={handlePrint}
-                className="px-2 py-1.5 rounded-lg bg-white border border-slate-300 text-[#0c234b] text-[10px] sm:text-xs font-black flex items-center justify-center gap-1.5 hover:bg-slate-50 transition"
-              >
-                <Printer className="w-3.5 h-3.5" />
-                Print
-              </button>
-            </div>
+                <button
+                  type="button"
+                  onClick={handlePrint}
+                  className="px-2 py-1.5 rounded-lg bg-white border border-slate-300 text-[#0c234b] text-[10px] sm:text-xs font-black flex items-center justify-center gap-1.5 hover:bg-slate-50 transition"
+                >
+                  <Printer className="w-3.5 h-3.5" />
+                  Print
+                </button>
+              </div>
+            )}
 
             {exportError && (
               <div className="no-print mx-3 mt-2 flex items-start gap-2 p-2 rounded-xl bg-red-50 border border-red-100 text-red-700 text-[10px] sm:text-xs font-bold">

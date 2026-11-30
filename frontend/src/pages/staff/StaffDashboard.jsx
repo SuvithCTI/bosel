@@ -729,6 +729,7 @@ export default function StaffDashboard({
         <OfficialMarksheetView
           student={selectedMarksheetStudent}
           onClose={() => setSelectedMarksheetStudent(null)}
+          hideDownloadAndPrint={true}
         />
       )}
 
@@ -736,7 +737,7 @@ export default function StaffDashboard({
         <CertificateModal
           isOpen={Boolean(previewCertModalData)}
           initialData={previewCertModalData}
-          showControls={true}
+          showControls={false}
           onClose={() => setPreviewCertModalData(null)}
         />
       )}

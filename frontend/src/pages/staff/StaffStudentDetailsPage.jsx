@@ -1255,16 +1255,6 @@ export default function StaffStudentDetailsPage({
                   <CheckSquare className={`w-3.5 h-3.5 ${isAllSelected ? 'text-slate-950' : 'text-sky-600'}`} />
                   <span>{isAllSelected ? 'Deselect All' : `Select All (${filteredRecords.length})`}</span>
                 </button>
-                <button
-                  type="button"
-                  disabled={selectedIds.length === 0}
-                  onClick={handleMergePrintCertificates}
-                  className="px-3.5 py-2 text-xs font-black rounded-xl bg-[#081d3d] hover:bg-[#0c2b5b] active:scale-95 text-white transition flex items-center gap-2 cursor-pointer shadow-xs disabled:opacity-40 disabled:cursor-not-allowed"
-                  title="Print merged Certificate + Marksheet for selected students"
-                >
-                  <Printer className="w-3.5 h-3.5 text-amber-300" />
-                  <span>Print Merged {selectedIds.length > 0 ? `(${selectedIds.length})` : ''}</span>
-                </button>
                 {selectedIds.length > 0 && (
                   <>
                     <button
@@ -1274,36 +1264,6 @@ export default function StaffStudentDetailsPage({
                     >
                       <Trash2 className="w-3.5 h-3.5 text-rose-600" />
                       <span>Delete ({selectedIds.length})</span>
-                    </button>
-                    <button
-                      type="button"
-                      onClick={handleMergePrintCertificates}
-                      className="px-3.5 py-2 text-xs font-black rounded-xl bg-[#081d3d] hover:bg-[#0c2b5b] active:scale-95 text-white transition flex items-center gap-2 cursor-pointer shadow-xs"
-                      title="Print merged Certificate + Marksheet for selected students"
-                    >
-                      <Printer className="w-3.5 h-3.5 text-amber-300" />
-                      <span>Print Merged ({selectedIds.length})</span>
-                    </button>
-                    {/* Download Marksheet(s) Separately */}
-                    <button
-                      type="button"
-                      onClick={handleDownloadMarksheetsOnly}
-                      className="px-3.5 py-2 text-xs font-black rounded-xl bg-amber-500 hover:bg-amber-600 active:scale-95 text-slate-950 transition flex items-center gap-2 cursor-pointer shadow-xs"
-                      title="Download Marksheet(s) separately as PDF for selected candidate(s)"
-                    >
-                      <FileText className="w-3.5 h-3.5 text-slate-950" />
-                      <span>Marksheet ({selectedIds.length})</span>
-                    </button>
-
-                    {/* Download Certificate(s) Separately */}
-                    <button
-                      type="button"
-                      onClick={handleDownloadCertificatesOnly}
-                      className="px-3.5 py-2 text-xs font-black rounded-xl bg-emerald-600 hover:bg-emerald-700 active:scale-95 text-white transition flex items-center gap-2 cursor-pointer shadow-xs"
-                      title="Download Certificate(s) separately as PDF for selected candidate(s)"
-                    >
-                      <Award className="w-3.5 h-3.5 text-amber-200" />
-                      <span>Certificate ({selectedIds.length})</span>
                     </button>
                     <button
                       type="button"

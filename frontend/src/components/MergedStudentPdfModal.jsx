@@ -11,6 +11,7 @@ import {
 } from '../utils/pdfExport';
 import { jsPDF } from 'jspdf';
 import html2canvas from 'html2canvas-pro';
+import { getActiveSession } from '../utils/authStorage';
 
 /**
  * MergedStudentPdfModal
@@ -27,6 +28,10 @@ export default function MergedStudentPdfModal({
   // Normalize data.students array
   const rawList = data?.students || (data?.student ? [data] : []);
   const students = rawList.filter(Boolean);
+
+  const sessionUser = getActiveSession();
+  const userRole = (sessionUser?.role || '').toLowerCase();
+  const isRestrictedRole = userRole === 'school' || userRole === 'staff' || userRole === 'franchise';
 
   const [activeIndex, setActiveIndex] = useState(0);
   const [viewFilter, setViewFilter] = useState(
@@ -622,64 +627,69 @@ export default function MergedStudentPdfModal({
               </div>
             ) : null}
 
-            {/* Download Merged PDF */}
-            <button
-              type="button"
-              onClick={students.length === 1 ? () => handleDownloadSingle(currentStudentPackage, 'merged') : () => handleDownloadCombinedMasterPdf('merged')}
-              disabled={isGenerating}
-              className="px-3 py-1.5 bg-gradient-to-r from-emerald-600 to-teal-600 hover:from-emerald-700 hover:to-teal-700 text-white font-black rounded-lg text-xs transition flex items-center gap-1.5 shadow-md cursor-pointer disabled:opacity-50"
-              title="Download Certificate & Marksheet merged in 1 PDF"
-            >
-              <Download className="w-3.5 h-3.5 text-emerald-200" />
-              <span>{students.length === 1 ? 'Download Merged PDF' : `Download Merged (${students.length})`}</span>
-            </button>
+            {/* Action buttons (hidden in School, Staff, and Franchise logins) */}
+            {!isRestrictedRole && (
+              <>
+                {/* Download Merged PDF */}
+                <button
+                  type="button"
+                  onClick={students.length === 1 ? () => handleDownloadSingle(currentStudentPackage, 'merged') : () => handleDownloadCombinedMasterPdf('merged')}
+                  disabled={isGenerating}
+                  className="px-3 py-1.5 bg-gradient-to-r from-emerald-600 to-teal-600 hover:from-emerald-700 hover:to-teal-700 text-white font-black rounded-lg text-xs transition flex items-center gap-1.5 shadow-md cursor-pointer disabled:opacity-50"
+                  title="Download Certificate & Marksheet merged in 1 PDF"
+                >
+                  <Download className="w-3.5 h-3.5 text-emerald-200" />
+                  <span>{students.length === 1 ? 'Download Merged PDF' : `Download Merged (${students.length})`}</span>
+                </button>
 
-            {/* Download Marksheet(s) Separately */}
-            <button
-              type="button"
-              onClick={students.length === 1 ? () => handleDownloadSingle(currentStudentPackage, 'marksheet') : () => handleDownloadCombinedMasterPdf('marksheet')}
-              disabled={isGenerating}
-              className="px-3 py-1.5 bg-amber-500 hover:bg-amber-600 active:scale-95 text-slate-950 font-black rounded-lg text-xs transition flex items-center gap-1.5 shadow-md cursor-pointer disabled:opacity-50"
-              title="Download official marksheet(s) separately"
-            >
-              <FileText className="w-3.5 h-3.5 text-slate-950" />
-              <span>{students.length === 1 ? 'Marksheet PDF' : `Marksheet (${students.length})`}</span>
-            </button>
+                {/* Download Marksheet(s) Separately */}
+                <button
+                  type="button"
+                  onClick={students.length === 1 ? () => handleDownloadSingle(currentStudentPackage, 'marksheet') : () => handleDownloadCombinedMasterPdf('marksheet')}
+                  disabled={isGenerating}
+                  className="px-3 py-1.5 bg-amber-500 hover:bg-amber-600 active:scale-95 text-slate-950 font-black rounded-lg text-xs transition flex items-center gap-1.5 shadow-md cursor-pointer disabled:opacity-50"
+                  title="Download official marksheet(s) separately"
+                >
+                  <FileText className="w-3.5 h-3.5 text-slate-950" />
+                  <span>{students.length === 1 ? 'Marksheet PDF' : `Marksheet (${students.length})`}</span>
+                </button>
 
-            {/* Download Certificate(s) Separately */}
-            <button
-              type="button"
-              onClick={students.length === 1 ? () => handleDownloadSingle(currentStudentPackage, 'certificate') : () => handleDownloadCombinedMasterPdf('certificate')}
-              disabled={isGenerating}
-              className="px-3 py-1.5 bg-sky-600 hover:bg-sky-700 active:scale-95 text-white font-black rounded-lg text-xs transition flex items-center gap-1.5 shadow-md cursor-pointer disabled:opacity-50"
-              title="Download official certificate(s) separately"
-            >
-              <Award className="w-3.5 h-3.5 text-amber-200" />
-              <span>{students.length === 1 ? 'Certificate PDF' : `Certificate (${students.length})`}</span>
-            </button>
+                {/* Download Certificate(s) Separately */}
+                <button
+                  type="button"
+                  onClick={students.length === 1 ? () => handleDownloadSingle(currentStudentPackage, 'certificate') : () => handleDownloadCombinedMasterPdf('certificate')}
+                  disabled={isGenerating}
+                  className="px-3 py-1.5 bg-sky-600 hover:bg-sky-700 active:scale-95 text-white font-black rounded-lg text-xs transition flex items-center gap-1.5 shadow-md cursor-pointer disabled:opacity-50"
+                  title="Download official certificate(s) separately"
+                >
+                  <Award className="w-3.5 h-3.5 text-amber-200" />
+                  <span>{students.length === 1 ? 'Certificate PDF' : `Certificate (${students.length})`}</span>
+                </button>
 
-            {/* Print Button */}
-            <button
-              type="button"
-              onClick={() => handlePrint('current')}
-              className="px-3 py-1.5 bg-[#163e7c] hover:bg-[#1f54a6] text-white rounded-lg text-xs font-black transition flex items-center gap-1.5 border border-white/20 cursor-pointer shadow-sm"
-              title="Print active student on 1 page"
-            >
-              <Printer className="w-3.5 h-3.5" />
-              <span>Print {viewFilter === 'all' ? 'Merged' : (viewFilter === 'marksheet' ? 'Marksheet' : 'Certificate')}</span>
-            </button>
+                {/* Print Button */}
+                <button
+                  type="button"
+                  onClick={() => handlePrint('current')}
+                  className="px-3 py-1.5 bg-[#163e7c] hover:bg-[#1f54a6] text-white rounded-lg text-xs font-black transition flex items-center gap-1.5 border border-white/20 cursor-pointer shadow-sm"
+                  title="Print active student on 1 page"
+                >
+                  <Printer className="w-3.5 h-3.5" />
+                  <span>Print {viewFilter === 'all' ? 'Merged' : (viewFilter === 'marksheet' ? 'Marksheet' : 'Certificate')}</span>
+                </button>
 
-            {/* Print All Button (when multiple selected) */}
-            {students.length > 1 && (
-              <button
-                type="button"
-                onClick={() => handlePrint('all')}
-                className="px-3 py-1.5 bg-slate-800 hover:bg-slate-700 text-amber-300 rounded-lg text-xs font-bold transition flex items-center gap-1.5 border border-amber-400/30 cursor-pointer shadow-sm"
-                title={`Print all ${students.length} candidates (1 page each)`}
-              >
-                <Printer className="w-3.5 h-3.5" />
-                <span>Print All ({students.length})</span>
-              </button>
+                {/* Print All Button (when multiple selected) */}
+                {students.length > 1 && (
+                  <button
+                    type="button"
+                    onClick={() => handlePrint('all')}
+                    className="px-3 py-1.5 bg-slate-800 hover:bg-slate-700 text-amber-300 rounded-lg text-xs font-bold transition flex items-center gap-1.5 border border-amber-400/30 cursor-pointer shadow-sm"
+                    title={`Print all ${students.length} candidates (1 page each)`}
+                  >
+                    <Printer className="w-3.5 h-3.5" />
+                    <span>Print All ({students.length})</span>
+                  </button>
+                )}
+              </>
             )}
           </div>
         </div>

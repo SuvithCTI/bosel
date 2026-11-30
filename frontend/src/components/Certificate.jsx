@@ -5,7 +5,7 @@ import { Upload, Download, Loader2, Building2, Image as ImageIcon, X, PenTool, P
 
 import { exportPdfFromElement } from '../utils/pdfExport';
 
-import { getCoursePrefix } from '../utils/authStorage';
+import { getCoursePrefix, getActiveSession } from '../utils/authStorage';
 import { resolveBranchDetails } from '../utils/branchAuthStorage';
 import { getSavedMarksheet, getGrade } from '../utils/marksheetStorage';
 import {
@@ -489,7 +489,11 @@ export default function Certificate({
 
 }) {
 
-  const isEditable = !readOnly && showControls;
+  const sessionUser = getActiveSession();
+  const userRole = (sessionUser?.role || '').toLowerCase();
+  const isRestrictedRole = userRole === 'school' || userRole === 'staff' || userRole === 'franchise';
+
+  const isEditable = !readOnly && showControls && !isRestrictedRole;
 
   const wrapperRef = useRef(null);
 
@@ -952,7 +956,7 @@ export default function Certificate({
 
       )}
 
-      {showControls && (
+      {showControls && !isRestrictedRole && (
         <div className="w-full max-w-[1024px] mb-3 bg-[#0b173b]/95 text-white p-2 sm:p-3 rounded-xl sm:rounded-2xl shadow-xl border border-[#1d3269] print:hidden flex flex-col sm:flex-row items-stretch sm:items-center justify-between gap-2 sm:gap-3">
           <div className="text-[11px] sm:text-xs font-semibold text-slate-200 truncate">
             Official B★SEL Certificate: <strong className="text-amber-400 capitalize">{studentName || 'Candidate Name'}</strong> — <span className="text-amber-300 font-bold uppercase">{courseUpper}</span>

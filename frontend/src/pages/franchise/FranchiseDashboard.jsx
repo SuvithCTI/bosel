@@ -881,7 +881,7 @@ export default function FranchiseDashboard({
         <OfficialMarksheetView
           student={selectedMarksheetStudent}
           onClose={() => setSelectedMarksheetStudent(null)}
-          onDownloadPdf={() => {}}
+          hideDownloadAndPrint={true}
         />
       )}
 
@@ -890,6 +890,7 @@ export default function FranchiseDashboard({
           isOpen={Boolean(previewCertModalData)}
           initialData={previewCertModalData}
           certData={previewCertModalData}
+          showControls={false}
           onClose={() => setPreviewCertModalData(null)}
         />
       )}

@@ -565,7 +565,8 @@ export default function OfficialMarksheetView({
   disablePrintStyle = false,
 }) {
   const sessionUser = getActiveSession();
-  const isStaff = false; // Never block download or print for users or staff
+  const userRole = (sessionUser?.role || '').toLowerCase();
+  const isRestrictedRole = userRole === 'school' || userRole === 'staff' || userRole === 'franchise' || hideDownloadAndPrint;
   const sheetRef = useRef(null);
   const fileInputRef = useRef(null);
 
@@ -1196,9 +1197,9 @@ export default function OfficialMarksheetView({
 
       {/* Top-right header click area to customize School info */}
       <div
-        onClick={() => !standalone && setIsFormModalOpen(true)}
+        onClick={() => !standalone && !isRestrictedRole && setIsFormModalOpen(true)}
         className={`absolute select-none print:hidden ${
-          standalone ? '' : 'cursor-pointer hover:ring-1 hover:ring-amber-400/50 rounded-md transition'
+          standalone || isRestrictedRole ? '' : 'cursor-pointer hover:ring-1 hover:ring-amber-400/50 rounded-md transition'
         }`}
         data-html2canvas-ignore="true"
         style={{
@@ -1208,14 +1209,14 @@ export default function OfficialMarksheetView({
           height: '9.1%',
           zIndex: 2,
         }}
-        title={standalone ? '' : 'Click to customize School Name, Logo & Principal Signature'}
+        title={standalone || isRestrictedRole ? '' : 'Click to customize School Name, Logo & Principal Signature'}
       />
 
       {/* School Logo click / placeholder area */}
       <div
-        onClick={() => !standalone && setIsFormModalOpen(true)}
+        onClick={() => !standalone && !isRestrictedRole && setIsFormModalOpen(true)}
         className={`absolute flex items-center justify-center select-none rounded-md overflow-hidden print:hidden ${
-          standalone ? '' : 'cursor-pointer hover:ring-1 hover:ring-amber-400/50 transition'
+          standalone || isRestrictedRole ? '' : 'cursor-pointer hover:ring-1 hover:ring-amber-400/50 transition'
         }`}
         data-html2canvas-ignore="true"
         style={{
@@ -1582,7 +1583,7 @@ export default function OfficialMarksheetView({
           w-full
           sm:w-auto
         ">
-          {!hideDownloadAndPrint && (
+          {!isRestrictedRole && (
             <>
               <button
                 type="button"
