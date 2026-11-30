@@ -6,11 +6,13 @@ export default function StudentAvatar({
   index = 0,
   className = 'w-9 h-9',
   onClick,
-  title
+  title,
+  src,
+  photo
 }) {
   const [triedFallback, setTriedFallback] = useState(false);
   const samplePhoto = SAMPLE_STUDENT_PHOTOS[Math.abs(index) % SAMPLE_STUDENT_PHOTOS.length];
-  const customPhoto = getStudentPhotoUrl(student, index);
+  const customPhoto = src || photo || getStudentPhotoUrl(student, index);
   const photoUrl = triedFallback ? samplePhoto : (customPhoto || samplePhoto);
 
   const name = (student?.studentName || student?.name || 'Student').trim();

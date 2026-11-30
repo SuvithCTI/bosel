@@ -9,7 +9,6 @@ import {
   AlertCircle,
 } from 'lucide-react';
 
-import CertificateModal from '../components/CertificateModal';
 import AdmissionModal from '../components/AdmissionModal';
 import api from '../services/api';
 import StudentDashboard from '../components/student/StudentDashboard';
@@ -285,9 +284,6 @@ export default function LoginPage({
 
     return normalizeStudent(session);
   });
-
-  const [selectedCertForModal, setSelectedCertForModal] =
-    useState(null);
 
   const [isAdmissionOpen, setIsAdmissionOpen] = useState(false);
   const [lastCreds, setLastCreds] = useState(() => getLastRegisteredCreds());
@@ -646,23 +642,12 @@ export default function LoginPage({
   // =======================================================
   if (isLoggedIn && currentUser) {
     return (
-      <>
-        <StudentDashboard
-          student={currentUser}
-          onLogout={handleLogout}
-          onVisitWebsite={handleVisitWebsite}
-          onUpdateStudent={handleUpdateStudent}
-          onViewCertificate={setSelectedCertForModal}
-        />
-
-        {selectedCertForModal && (
-          <CertificateModal
-            isOpen={true}
-            initialData={selectedCertForModal}
-            onClose={() => setSelectedCertForModal(null)}
-          />
-        )}
-      </>
+      <StudentDashboard
+        student={currentUser}
+        onLogout={handleLogout}
+        onVisitWebsite={handleVisitWebsite}
+        onUpdateStudent={handleUpdateStudent}
+      />
     );
   }
 

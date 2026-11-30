@@ -156,7 +156,7 @@ function parseStudentLevel(courseEntry, student) {
   return 1; // Default to Level 1
 }
 
-export default function StudentCourse({ student, onViewCertificate }) {
+export default function StudentCourse({ student }) {
   // Normalize enrolled courses
   const selectedCourses = useMemo(() => {
     if (
@@ -243,17 +243,6 @@ export default function StudentCourse({ student, onViewCertificate }) {
             learning outcomes for your registered program.
           </p>
         </div>
-
-        {onViewCertificate && (
-          <button
-            type="button"
-            onClick={onViewCertificate}
-            className="inline-flex items-center gap-1.5 self-start sm:self-auto rounded-xl border border-blue-900 bg-blue-950 px-3.5 py-2 text-xs font-bold text-white shadow-xs hover:bg-blue-900 transition active:scale-95 cursor-pointer"
-          >
-            <Award className="h-4 w-4 text-amber-400" />
-            <span>View Certificate</span>
-          </button>
-        )}
       </div>
 
       {/* MULTIPLE COURSES SELECTOR TABS (IF REGISTERED IN MORE THAN 1 COURSE) */}
