@@ -64,10 +64,18 @@ const measureAt100px = (text) => {
 
 const fitRightTitleSize = (text) => {
   const str = String(text || '').trim();
-  if (!str) return 25;
-  const widthAt25 = (measureAt100px(str) / 100) * 25 + str.length * 1.8;
-  if (widthAt25 <= RIGHT_HEADER_MAX_WIDTH) return 25;
-  return Math.max(16, Math.round((RIGHT_HEADER_MAX_WIDTH / (measureAt100px(str) / 100 + str.length * 0.018)) * 10) / 10);
+  if (!str) return 20;
+
+  const widthAt20px = (measureAt100px(str) / 100) * 20 + str.length * 1.8;
+
+  if (widthAt20px <= RIGHT_HEADER_MAX_WIDTH) return 20;
+
+  return Math.max(
+    14,
+    Math.round(
+      (RIGHT_HEADER_MAX_WIDTH / (measureAt100px(str) / 100 + str.length * 0.018)) * 10
+    ) / 10
+  );
 };
 
 const fitRightSubtitleSize = (text) => {
@@ -607,10 +615,10 @@ export default function QuestionPaperCoverPage({
               <image
                 href={centerSeal}
                 xlinkHref={centerSeal}
-                x="317"
-                y="25"
-                width="90"
-                height="90"
+                x="304"
+                y="8"
+                width="125"
+                height="125"
                 preserveAspectRatio="xMidYMid meet"
               />
 
