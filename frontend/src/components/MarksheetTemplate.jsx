@@ -642,14 +642,7 @@ export default function MarksheetTemplate({
       <SectionTitle x={197} y={440} w={331} h={22} fill={GOLD} text="GRADE CARD & RESULT" />
 
       {/* ---------- Subjects & Marks table ---------- */}
-      {/* White body so the background watermark does not show through the grid */}
-      <rect
-        x={TABLE_LEFT}
-        y={TABLE_TOP}
-        width={TABLE_WIDTH}
-        height={TABLE_BOTTOM - TABLE_TOP}
-        fill="#ffffff"
-      />
+      {/* Transparent body: the background watermark shows through the grid */}
       <rect
         x={TABLE_LEFT}
         y={TABLE_TOP}
@@ -782,7 +775,7 @@ export default function MarksheetTemplate({
       </text>
 
       {/* ---------- Totals / Grade ---------- */}
-      <rect x={LEFT_BLOCK_X} y="766" width={LEFT_BLOCK_W} height="72" fill="#ffffff" stroke={NAVY} strokeWidth="2" />
+      <rect x={LEFT_BLOCK_X} y="766" width={LEFT_BLOCK_W} height="72" fill="none" stroke={NAVY} strokeWidth="2" />
       <NavyBand {...TOTALS_BAND} />
       <line x1={LEFT_BLOCK_X} y1="796" x2={LEFT_BLOCK_RIGHT} y2="796" stroke={NAVY} strokeWidth="1.5" />
       {totalsDividers.map((x) => (
@@ -803,7 +796,7 @@ export default function MarksheetTemplate({
       )}
 
       {/* Grade box, aligned to the table's right edge */}
-      <rect x={RIGHT_BLOCK_X} y="763" width={RIGHT_BLOCK_W} height="75" fill="#ffffff" stroke={NAVY} strokeWidth="2" />
+      <rect x={RIGHT_BLOCK_X} y="763" width={RIGHT_BLOCK_W} height="75" fill="none" stroke={NAVY} strokeWidth="2" />
       <NavyBand {...GRADE_BAND} />
       <rect x={RIGHT_BLOCK_X + 2} y="798" width={RIGHT_BLOCK_W - 4} height="38" fill={TABLE_HEADER_BLUE} />
       <line x1={RIGHT_BLOCK_X} y1="798" x2={RIGHT_BLOCK_RIGHT} y2="798" stroke={NAVY} strokeWidth="1.5" />
@@ -841,7 +834,7 @@ export default function MarksheetTemplate({
         y={REMARK_BOX.y}
         width={REMARK_BOX.w}
         height={REMARK_BOX.h}
-        fill="#ffffff"
+        fill="none"
         stroke={NAVY}
         strokeWidth="2"
       />
@@ -879,7 +872,7 @@ export default function MarksheetTemplate({
         y={DATE_BOX.y}
         width={DATE_BOX.w}
         height={DATE_BOX.h}
-        fill="#ffffff"
+        fill="none"
         stroke={NAVY}
         strokeWidth="2"
       />
