@@ -1,4 +1,5 @@
 // Central Staff Management & Credentials Storage for B★SEL Branches
+import { validateCredentialId } from './credentialValidator';
 
 export const DEFAULT_STAFF_MEMBERS = [
   {
@@ -248,6 +249,11 @@ export const saveStaffMember = (staffData) => {
     }
     if (!cleanUserId) {
       return { success: false, message: 'Please enter a valid User ID / Login username.' };
+    }
+
+    const credValidation = validateCredentialId(cleanUserId);
+    if (!credValidation.isValid) {
+      return { success: false, message: credValidation.error };
     }
     if (!cleanPassword) {
       return { success: false, message: 'Please enter a login password.' };

@@ -27,6 +27,7 @@ import {
 } from '../../utils/schoolStorage';
 import { setActiveSession, getActiveSession } from '../../utils/authStorage';
 import SchoolCertificateBrandingModal from '../../components/SchoolCertificateBrandingModal';
+import { validateCredentialId } from '../../utils/credentialValidator';
 
 export default function AdminBranchSchoolsPage({
   activeBranch = 'Tenkasi Branch',
@@ -101,7 +102,6 @@ export default function AdminBranchSchoolsPage({
   // Open Add School Modal
   const handleOpenAdd = () => {
     setEditingSchool(null);
-    const idNumber = Date.now().toString().slice(-3);
     const cleanCity = activeBranch.replace(/\s*branch/gi, '').trim() || 'Tenkasi';
     setSchoolForm({
       name: '',
@@ -110,7 +110,7 @@ export default function AdminBranchSchoolsPage({
       address: `${cleanCity}, Tamil Nadu`,
       phone: '',
       email: '',
-      userId: `school.${cleanCity.toLowerCase().replace(/[^a-z0-9]/g, '')}${idNumber}`,
+      userId: '',
       password: 'school123',
       schoolName: '',
       subtitle: `${cleanCity.toUpperCase()} DISTRICT`,
@@ -145,14 +145,18 @@ export default function AdminBranchSchoolsPage({
       showToast('Please enter the school or institution name.');
       return;
     }
-    if (!schoolForm.userId.trim()) {
-      showToast('Please enter a login User ID for this school.');
+
+    const credValidation = validateCredentialId(schoolForm.userId);
+    if (!credValidation.isValid) {
+      showToast(credValidation.error);
+      alert(credValidation.error);
       return;
     }
 
     const payload = {
       ...schoolForm,
       name: schoolForm.name.trim(),
+      userId: credValidation.value,
       branch: activeBranch,
       schoolName: (schoolForm.schoolName || schoolForm.name).slice(0, 16).toUpperCase(),
       subtitle: (schoolForm.subtitle || 'VISION FOUNDATION').slice(0, 22).toUpperCase(),
@@ -553,16 +557,17 @@ export default function AdminBranchSchoolsPage({
                 {/* User ID */}
                 <div className="col-span-1">
                   <label className="font-bold text-slate-700 block mb-0.5 sm:mb-1 text-[11px] sm:text-xs truncate">
-                    Login User ID *
+                    Login User ID (Mobile or Email) *
                   </label>
                   <input
                     type="text"
                     required
-                    placeholder="e.g. school.stjosephs"
+                    placeholder="10-digit Mobile or Email ID"
                     value={schoolForm.userId}
-                    onChange={(e) => setSchoolForm({ ...schoolForm, userId: e.target.value.toLowerCase().trim() })}
-                    className="w-full font-mono px-2.5 py-1.5 sm:px-3 sm:py-2 bg-slate-50 border border-slate-200 rounded-xl font-bold text-slate-900 focus:outline-none focus:ring-2 focus:ring-[#0c234b]/20 focus:border-[#0c234b] text-xs lowercase"
+                    onChange={(e) => setSchoolForm({ ...schoolForm, userId: e.target.value.trim() })}
+                    className="w-full font-mono px-2.5 py-1.5 sm:px-3 sm:py-2 bg-slate-50 border border-slate-200 rounded-xl font-bold text-slate-900 focus:outline-none focus:ring-2 focus:ring-[#0c234b]/20 focus:border-[#0c234b] text-xs"
                   />
+                  <p className="text-[10px] text-slate-500 mt-0.5">Must be 10-digit mobile or valid email</p>
                 </div>
 
                 {/* Password */}

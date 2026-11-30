@@ -280,8 +280,8 @@ export const addStoredFranchise = (franchiseData) => {
   const id = `fc-${idNumber}`;
 
   const cleanUserId = franchiseData.userId
-    ? franchiseData.userId.toLowerCase().trim()
-    : `franchise.${(franchiseData.city || franchiseData.name || 'centre').toLowerCase().replace(/[^a-z0-9]/g, '')}`;
+    ? String(franchiseData.userId).trim()
+    : (franchiseData.phone ? String(franchiseData.phone).replace(/\D/g, '').slice(-10) : `franchise.${(franchiseData.city || franchiseData.name || 'centre').toLowerCase().replace(/[^a-z0-9]/g, '')}`);
 
   const newFranchise = {
     id,

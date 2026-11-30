@@ -274,10 +274,10 @@ export default function AdminPaymentsPage({
                 onClick={handlePrintSelected}
                 disabled={selectedPayments.length === 0}
                 className="px-3.5 py-1.5 bg-[#081d3d] hover:bg-[#172b4d] disabled:bg-slate-300 disabled:cursor-not-allowed text-white rounded-lg text-xs font-black transition flex items-center gap-1.5 cursor-pointer"
-                title="Prints 3 receipts per A4 sheet"
+                title="Print selected receipts (1 copy per selected receipt)"
               >
                 <Printer className="w-4 h-4" />
-                <span>Print Selected (3 per A4)</span>
+                <span>Print Selected ({selectedPayments.length} Receipt{selectedPayments.length === 1 ? '' : 's'})</span>
               </button>
 
               <button

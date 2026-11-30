@@ -494,7 +494,10 @@ export default function StudentFeePayment({ student, onOpenReceipts }) {
     <>
       {/* FEE OVERVIEW CARD - 2 COLUMNS LAYOUT */}
       <section className="mx-auto mb-6 w-full max-w-5xl">
-        <div className="overflow-hidden rounded-3xl border-2 border-blue-500 bg-white p-5 shadow-md shadow-blue-500/5 sm:p-7">
+        <div
+          className="overflow-hidden rounded-3xl border-2 border-blue-500 bg-white p-5 shadow-md shadow-blue-500/10 sm:p-7"
+          style={{ border: '2px solid #3b82f6' }}
+        >
           {/* Welcome Pill */}
           <div className="mb-5 flex justify-center">
             <div className="w-full max-w-xs rounded-2xl border border-blue-300 bg-[#F6F9FD] py-2.5 px-6 text-center shadow-xs">

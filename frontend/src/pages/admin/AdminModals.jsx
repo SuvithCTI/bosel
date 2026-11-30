@@ -32,6 +32,7 @@ import Logo from '../../components/Logo';
 import { addStoredPayment } from '../../data/paymentsData';
 import { saveStoredSchools } from '../../data/schoolsData';
 import { createBranchCredentials } from '../../utils/branchAuthStorage';
+import { validateCredentialId } from '../../utils/credentialValidator';
 
 import BselReceipt from "../../components/admin/BselReceipt";
 
@@ -1835,6 +1836,13 @@ export default function AdminModals({
             <form onSubmit={(e) => {
               e.preventDefault();
               if (!newSchool.name.trim() || !newSchool.userId.trim() || !newSchool.password.trim()) return;
+
+              const credValidation = validateCredentialId(newSchool.userId);
+              if (!credValidation.isValid) {
+                alert(credValidation.error);
+                return;
+              }
+
               const nextCode = `BSEL-CTR-${100 + schoolsList.length + 1}`;
               const { userId, password, ...schoolDetails } = newSchool;
               const created = {
@@ -1843,7 +1851,7 @@ export default function AdminModals({
                 branchName: newSchool.branchName || newSchool.name,
                 status: 'Active Partner'
               };
-              const credentialsResult = createBranchCredentials(created, userId, password);
+              const credentialsResult = createBranchCredentials(created, credValidation.value, password);
               if (!credentialsResult.success) {
                 alert(credentialsResult.message || 'Unable to create branch credentials.');
                 return;
@@ -1905,16 +1913,17 @@ export default function AdminModals({
 
                 <div className="grid grid-cols-1 sm:grid-cols-2 gap-3 pt-1">
                   <div>
-                    <label className="font-bold text-slate-700 block mb-1">User ID *</label>
+                    <label className="font-bold text-slate-700 block mb-1">User ID (Mobile or Email) *</label>
                     <input
                       type="text"
                       required
                       autoComplete="username"
                       value={newSchool.userId}
                       onChange={(e) => setNewSchool(prev => ({ ...prev, userId: e.target.value }))}
-                      placeholder="Branch admin login ID"
+                      placeholder="10-digit Mobile or Email ID"
                       className="w-full px-3 py-2 border border-slate-300 rounded-xl outline-none font-mono"
                     />
+                    <p className="text-[10px] text-slate-500 mt-0.5">Must be 10-digit mobile or valid email</p>
                   </div>
 
                   <div>

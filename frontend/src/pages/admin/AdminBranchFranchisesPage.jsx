@@ -34,6 +34,7 @@ import {
 } from '../../utils/franchiseStorage';
 import { setActiveSession, getActiveSession } from '../../utils/authStorage';
 import FranchiseCertificateBrandingModal from '../../components/FranchiseCertificateBrandingModal';
+import { validateCredentialId } from '../../utils/credentialValidator';
 
 export default function AdminBranchFranchisesPage({
   activeBranch = 'Tenkasi Branch',
@@ -111,7 +112,6 @@ export default function AdminBranchFranchisesPage({
 
   // Open Add Modal
   const handleOpenAdd = () => {
-    const nextNum = (franchises.length + 101);
     setEditingFranchise(null);
     setFranchiseForm({
       name: '',
@@ -120,7 +120,7 @@ export default function AdminBranchFranchisesPage({
       coordinator: '',
       phone: '',
       email: '',
-      userId: `franchise.fc${nextNum}`,
+      userId: '',
       password: 'franchise123',
       schoolName: '',
       subtitle: 'VISION FOUNDATION',
@@ -162,9 +162,17 @@ export default function AdminBranchFranchisesPage({
       return;
     }
 
+    const credValidation = validateCredentialId(franchiseForm.userId);
+    if (!credValidation.isValid) {
+      showToast(credValidation.error);
+      alert(credValidation.error);
+      return;
+    }
+
     const payload = {
       ...franchiseForm,
       name: franchiseForm.name.trim(),
+      userId: credValidation.value,
       branch: activeBranch,
       schoolName: (franchiseForm.schoolName || franchiseForm.name).slice(0, 16).toUpperCase(),
       subtitle: (franchiseForm.subtitle || 'VISION FOUNDATION').slice(0, 22).toUpperCase(),
@@ -562,16 +570,17 @@ export default function AdminBranchFranchisesPage({
                 {/* Login User ID */}
                 <div className="col-span-1">
                   <label className="block text-slate-700 font-bold mb-0.5 sm:mb-1 text-[11px] sm:text-xs truncate">
-                    Login User ID *
+                    Login User ID (Mobile or Email) *
                   </label>
                   <input
                     type="text"
                     required
                     value={franchiseForm.userId}
-                    onChange={(e) => setFranchiseForm({ ...franchiseForm, userId: e.target.value.toLowerCase().trim() })}
-                    placeholder="e.g. franchise.tenkasi"
-                    className="w-full px-2.5 py-1.5 sm:px-3 sm:py-2 bg-slate-50 border border-slate-300 rounded-xl font-mono font-bold focus:bg-white focus:border-sky-500 outline-none lowercase text-xs"
+                    onChange={(e) => setFranchiseForm({ ...franchiseForm, userId: e.target.value.trim() })}
+                    placeholder="10-digit Mobile or Email ID"
+                    className="w-full px-2.5 py-1.5 sm:px-3 sm:py-2 bg-slate-50 border border-slate-300 rounded-xl font-mono font-bold focus:bg-white focus:border-sky-500 outline-none text-xs"
                   />
+                  <p className="text-[10px] text-slate-500 mt-0.5">Must be 10-digit mobile or valid email</p>
                 </div>
 
                 {/* Password */}
