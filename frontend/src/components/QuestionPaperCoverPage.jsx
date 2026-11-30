@@ -1,8 +1,8 @@
 import React, { useRef, useState, useEffect } from 'react';
-import { Upload, X } from 'lucide-react';
+import { createPortal } from 'react-dom';
+import { Upload, X, PenTool, Building2, Image as ImageIcon } from 'lucide-react';
 import bselLogo from '../assets/bsel_logo.png';
 import centerSeal from '../assets/cert_center_gold_emblem.png';
-import risingStarsSeal from '../assets/rising-stars-seal.png';
 import msmeLogo from '../assets/msme-logo.png';
 import iafLogo from '../assets/iaf-logo.png';
 import isoLogo from '../assets/iso-9001-logo.png';
@@ -41,6 +41,51 @@ const NUMBER_FONT_STYLE = {
   letterSpacing: '0.015em',
 };
 
+const CornerDiamond = ({ x, y }) => {
+  const d = 7;
+  return (
+    <polygon
+      points={`${x},${y - d} ${x + d},${y} ${x},${y + d} ${x - d},${y}`}
+      fill="#b8892f"
+      stroke="none"
+    />
+  );
+};
+
+const RIGHT_HEADER_MAX_WIDTH = 190;
+let measureCtx = null;
+const measureAt100px = (text) => {
+  const str = String(text || '');
+  if (typeof document === 'undefined') return str.length * 60;
+  if (!measureCtx) measureCtx = document.createElement('canvas').getContext('2d');
+  measureCtx.font = "900 100px 'Cinzel', 'Outfit', Georgia, serif";
+  return measureCtx.measureText(str).width;
+};
+
+const fitRightTitleSize = (text) => {
+  const str = String(text || '').trim();
+  if (!str) return 25;
+  const widthAt25 = (measureAt100px(str) / 100) * 25 + str.length * 1.8;
+  if (widthAt25 <= RIGHT_HEADER_MAX_WIDTH) return 25;
+  return Math.max(16, Math.round((RIGHT_HEADER_MAX_WIDTH / (measureAt100px(str) / 100 + str.length * 0.018)) * 10) / 10);
+};
+
+const fitRightSubtitleSize = (text) => {
+  const str = String(text || '').trim();
+  if (!str) return 10.5;
+  const widthAtTarget = (measureAt100px(str) / 100) * 10.5 + str.length * 1.2;
+  if (widthAtTarget <= RIGHT_HEADER_MAX_WIDTH) return 10.5;
+  return Math.max(7.5, Math.round((RIGHT_HEADER_MAX_WIDTH / (measureAt100px(str) / 100 + str.length * 0.012)) * 10) / 10);
+};
+
+const fitRightMottoSize = (text) => {
+  const str = String(text || '').trim();
+  if (!str) return 7;
+  const widthAtTarget = (measureAt100px(str) / 100) * 7 + str.length * 0.35;
+  if (widthAtTarget <= RIGHT_HEADER_MAX_WIDTH) return 7;
+  return Math.max(5.5, Math.round((RIGHT_HEADER_MAX_WIDTH / (measureAt100px(str) / 100 + str.length * 0.0035)) * 10) / 10);
+};
+
 export default function QuestionPaperCoverPage({
   student,
   details = {},
@@ -53,6 +98,8 @@ export default function QuestionPaperCoverPage({
   // Manual Principal / Center Director Signature state & scoping
   const signInputRef = useRef(null);
   const branchLogoInputRef = useRef(null);
+  const modalLogoInputRef = useRef(null);
+  const modalSignInputRef = useRef(null);
   const scopeKey = getStudentScopeKey(student || details.student || details);
 
   const [directorSign, setDirectorSign] = useState(() => {
@@ -73,6 +120,10 @@ export default function QuestionPaperCoverPage({
     setCustomBranchLogo(savedLogo || null);
   }, [scopeKey, details.branchLogo]);
 
+  const [customHeaderData, setCustomHeaderData] = useState(() => {
+    return readStudentCustomHeader(scopeKey) || {};
+  });
+
   useEffect(() => {
     const handleSignUpdate = (e) => {
       if (e.detail?.scopeKey === scopeKey) {
@@ -81,6 +132,9 @@ export default function QuestionPaperCoverPage({
     };
     const handleHeaderUpdate = (e) => {
       if (e.detail?.scopeKey === scopeKey) {
+        if (e.detail?.data) {
+          setCustomHeaderData(e.detail.data);
+        }
         if (e.detail?.data?.logo !== undefined) {
           setCustomBranchLogo(e.detail.data.logo || null);
         }
@@ -233,14 +287,107 @@ export default function QuestionPaperCoverPage({
   // 10. Contact Number
   const phoneDisplay = details.phone || student?.phone || student?.mobile || '';
 
-  // Branch Name, Subtitle, Tagline and Logo for right header
-  const branchNameDisplay =
+  // Branch Name, Subtitle, Tagline and Logo for right header (matching Marksheet limits: 12, 22, 45)
+  // Customized values take strict precedence over default student details
+  const rawBranchName =
+    customHeaderData.name ||
     details.branchName ||
+    student?.schoolName ||
     (student?.branch ? student.branch.replace(/\s+Branch$/i, '').toUpperCase() : 'RISING STARS');
-  const branchSubtitleDisplay = details.branchSubtitle || 'VISION FOUNDATION';
-  const branchTaglineDisplay = details.branchTagline || 'EDUCATION • EMPOWERMENT • EXCEL';
-  const branchLogoDisplay = customBranchLogo || details.branchLogo || risingStarsSeal;
-  const hasCustomBranchLogo = Boolean(customBranchLogo || details.branchLogo);
+  const branchNameDisplay = String(rawBranchName || '').trim().slice(0, 12).toUpperCase();
+
+  const rawBranchSubtitle =
+    customHeaderData.subtitle ||
+    details.branchSubtitle ||
+    student?.schoolSubtitle ||
+    'VISION FOUNDATION';
+  const branchSubtitleDisplay = String(rawBranchSubtitle || '').trim().slice(0, 22).toUpperCase();
+
+  const rawBranchTagline =
+    customHeaderData.motto ||
+    details.branchTagline ||
+    student?.schoolMotto ||
+    'EDUCATION • EMPOWERMENT • EXCEL';
+  const branchTaglineDisplay = String(rawBranchTagline || '').trim().slice(0, 45).toUpperCase();
+
+  const branchLogoDisplay =
+    customBranchLogo ||
+    customHeaderData.logo ||
+    details.branchLogo ||
+    student?.schoolLogo ||
+    null;
+  const hasCustomBranchLogo = Boolean(branchLogoDisplay);
+
+  const handleHeaderFieldChange = (field, value) => {
+    let limitedValue = value;
+    if (field === 'branchName') limitedValue = String(value || '').slice(0, 12);
+    else if (field === 'branchSubtitle') limitedValue = String(value || '').slice(0, 22);
+    else if (field === 'branchTagline') limitedValue = String(value || '').slice(0, 45);
+
+    onDetailChange(field, limitedValue);
+    const prevHeader = readStudentCustomHeader(scopeKey) || {};
+    const updated = {
+      ...prevHeader,
+      name: field === 'branchName' ? limitedValue : (customHeaderData.name || branchNameDisplay),
+      subtitle: field === 'branchSubtitle' ? limitedValue : (customHeaderData.subtitle || branchSubtitleDisplay),
+      motto: field === 'branchTagline' ? limitedValue : (customHeaderData.motto || branchTaglineDisplay),
+    };
+    setCustomHeaderData(updated);
+    saveStudentCustomHeader(scopeKey, updated);
+  };
+
+  // Customization Form Modal State (matching Marksheet & Certificate)
+  const [isFormModalOpen, setIsFormModalOpen] = useState(false);
+  const [modalName, setModalName] = useState(branchNameDisplay);
+  const [modalSubtitle, setModalSubtitle] = useState(branchSubtitleDisplay);
+  const [modalTagline, setModalTagline] = useState(branchTaglineDisplay);
+
+  useEffect(() => {
+    const handleOpen = () => setIsFormModalOpen(true);
+    window.addEventListener('bsel_open_cover_customization_modal', handleOpen);
+    return () => {
+      window.removeEventListener('bsel_open_cover_customization_modal', handleOpen);
+    };
+  }, []);
+
+  useEffect(() => {
+    if (isFormModalOpen) {
+      const current = readStudentCustomHeader(scopeKey) || {};
+      setModalName(current.name || branchNameDisplay);
+      setModalSubtitle(current.subtitle || branchSubtitleDisplay);
+      setModalTagline(current.motto || branchTaglineDisplay);
+    }
+  }, [isFormModalOpen, scopeKey, branchNameDisplay, branchSubtitleDisplay, branchTaglineDisplay]);
+
+  const handleSaveAndDone = () => {
+    const nameVal = String(modalName || '').trim().slice(0, 12).toUpperCase();
+    const subVal = String(modalSubtitle || '').trim().slice(0, 22).toUpperCase();
+    const tagVal = String(modalTagline || '').trim().slice(0, 45).toUpperCase();
+
+    const prevHeader = readStudentCustomHeader(scopeKey) || {};
+    const newHeader = {
+      ...prevHeader,
+      name: nameVal,
+      subtitle: subVal,
+      motto: tagVal,
+      logo: customBranchLogo,
+    };
+
+    setCustomHeaderData(newHeader);
+    saveStudentCustomHeader(scopeKey, newHeader);
+
+    if (directorSign) {
+      saveStudentCustomSignature(scopeKey, directorSign);
+    }
+
+    onDetailChange('branchName', nameVal);
+    onDetailChange('branchSubtitle', subVal);
+    onDetailChange('branchTagline', tagVal);
+    onDetailChange('branchLogo', customBranchLogo);
+    onDetailChange('directorSign', directorSign);
+
+    setIsFormModalOpen(false);
+  };
 
   // Section 3: MindSparc, Subject Title & Ribbon Banner (Dynamically matched to course & editable)
   const programBrandDisplay = details.programBrand || 'BSEL MindSparc™';
@@ -385,134 +532,229 @@ export default function QuestionPaperCoverPage({
           <div className="absolute bottom-1 right-1 w-3.5 h-3.5 border-b-2 border-r-2 border-[#b8892f] pointer-events-none" />
 
           {/* =========================================================================
-              1. TOP HEADER: BSEL (LEFT) | CENTER GOLD SEAL | BRANCH & LOGO (RIGHT)
+              1. TOP HEADER: EXACT VECTOR MARKSHEET HEADER (WATERMARK, GOLD RULES, LOGOS & TYPOGRAPHY)
               ========================================================================= */}
-          <div className="grid grid-cols-[1fr_80px_1fr] items-center gap-2 pb-2.5 border-b border-[#0c2d58] min-h-[96px] w-full">
-            {/* Left Corner: BSEL Logo, Name & Tagline */}
-            <div className="min-w-0 flex items-center justify-start gap-2 sm:gap-2.5">
-              <img
-                src={bselLogo}
-                alt="B★SEL Official Crest Logo"
-                className="w-16 h-18 sm:w-18 sm:h-20 object-contain shrink-0 drop-shadow-xs"
-              />
-              <div className="min-w-0 leading-tight flex flex-col items-center text-center justify-center">
-                {/* 1st line: B★SEL (Center Aligned, Enlarged) */}
-                <div className="flex items-center justify-center gap-1 mb-0.5 w-full">
-                  <span className="text-3xl sm:text-4xl font-black text-[#0c2d58] tracking-wider leading-none font-sans text-center">
-                    B<span className="text-amber-500 font-sans">★</span>SEL
-                  </span>
-                </div>
-                {/* 2nd line: LEARN ★ GROW ★ ACHIEVE (Enlarged) */}
-                <p className="text-[10px] sm:text-[11px] font-bold text-amber-600 tracking-widest uppercase whitespace-nowrap text-center">
-                  LEARN <span className="text-amber-500">★</span> GROW <span className="text-amber-500">★</span> ACHIEVE
-                </p>
-                {/* 3rd line: BOARD OF SKILLS AND EDUCATIONAL LEARNING (Enlarged) */}
-                <p className="text-[9px] sm:text-[10px] font-black text-slate-900 uppercase tracking-tight whitespace-nowrap mt-0.5 text-center leading-tight">
-                  BOARD OF SKILLS AND EDUCATIONAL LEARNING
-                </p>
-              </div>
-            </div>
+          <div className="relative w-full select-none mb-1">
+            {/* Hidden file input for manual branch logo upload */}
+            <input
+              ref={branchLogoInputRef}
+              type="file"
+              accept="image/*"
+              onChange={handleBranchLogoUpload}
+              className="hidden"
+            />
 
-            {/* Center: Gold Lion Crest Seal - Dedicated Centered Column (No Overlap) */}
-            <div className="w-[80px] shrink-0 flex items-center justify-center">
-              <img
-                src={centerSeal}
-                alt="Official Gold Emblem"
-                className="w-15 h-15 sm:w-17 sm:h-17 object-contain drop-shadow-xs"
-              />
-            </div>
+            <svg
+              viewBox="24 22 676 100"
+              className="w-full h-auto block"
+              style={{ overflow: 'visible' }}
+            >
+              {/* Bottom gold rule with corner diamonds */}
+              <line x1="24" y1="121" x2="700" y2="121" stroke="#b8892f" strokeWidth="1.5" />
+              <CornerDiamond x={24} y={121} />
+              <CornerDiamond x={700} y={121} />
 
-            {/* Right Side: Branch Name, Tagline & Respective Logo */}
-            <div className="min-w-0 flex items-center justify-end gap-2 sm:gap-2.5">
-              {/* Hidden file input for manual branch logo upload */}
-              <input
-                ref={branchLogoInputRef}
-                type="file"
-                accept="image/*"
-                onChange={handleBranchLogoUpload}
-                className="hidden"
+              {/* Left Logo: BSEL Shield Emblem (Moved to extreme left corner with enlarged size) */}
+              <image
+                href={bselLogo}
+                xlinkHref={bselLogo}
+                x="26"
+                y="27"
+                width="88"
+                height="88"
+                preserveAspectRatio="xMidYMid meet"
               />
 
-              {editMode ? (
-                <div className="flex flex-col items-center gap-0.5 min-w-0 text-center">
-                  <input
-                    type="text"
-                    value={details.branchName ?? branchNameDisplay}
-                    onChange={(e) => onDetailChange('branchName', e.target.value)}
-                    className="text-center border-b border-sky-400 bg-sky-50 px-1 py-0.5 text-base font-black text-[#0c2d58] outline-none max-w-[160px]"
-                    placeholder="Branch Name"
-                  />
-                  <input
-                    type="text"
-                    value={details.branchSubtitle ?? branchSubtitleDisplay}
-                    onChange={(e) => onDetailChange('branchSubtitle', e.target.value)}
-                    className="text-center border-b border-sky-400 bg-sky-50 px-1 py-0.5 text-[10.5px] font-bold text-[#0c2d58] outline-none max-w-[160px]"
-                    placeholder="Subtitle"
-                  />
-                  <input
-                    type="text"
-                    value={details.branchTagline ?? branchTaglineDisplay}
-                    onChange={(e) => onDetailChange('branchTagline', e.target.value)}
-                    className="text-center border-b border-sky-400 bg-sky-50 px-1 py-0.5 text-[9px] font-bold text-slate-600 outline-none max-w-[160px]"
-                    placeholder="Tagline"
-                  />
-                  <button
-                    type="button"
-                    onClick={() => branchLogoInputRef.current?.click()}
-                    className="no-print mt-1 cursor-pointer text-[8px] font-bold text-sky-700 bg-sky-100 hover:bg-sky-200 px-1.5 py-0.5 rounded flex items-center gap-1 transition shadow-2xs"
-                    title="Click to manually upload branch logo"
+              {/* Left Typography: B ★ SEL */}
+              <text
+                x="122"
+                y="62"
+                textAnchor="start"
+                fontFamily="'Cinzel', 'Outfit', Georgia, serif"
+                fontWeight="900"
+                fontSize="25"
+                letterSpacing="1.8"
+                fill="#081d3d"
+              >
+                B <tspan fill="#b8892f">★</tspan> SEL
+              </text>
+              <text
+                x="122"
+                y="82"
+                textAnchor="start"
+                fontFamily="'Cinzel', 'Outfit', Georgia, serif"
+                fontWeight="800"
+                fontSize="10.5"
+                letterSpacing="1.2"
+                fill="#081d3d"
+              >
+                LEARN • GROW • ACHIEVE
+              </text>
+              <text
+                x="122"
+                y="100"
+                textAnchor="start"
+                fontFamily="'Cinzel', 'Outfit', Georgia, serif"
+                fontWeight="700"
+                fontSize="7"
+                letterSpacing="0.3"
+                fill="#081d3d"
+              >
+                BOARD OF SKILLS AND EDUCATIONAL LEARNING
+              </text>
+
+              {/* Center Seal: Gold Lion Crest */}
+              <image
+                href={centerSeal}
+                xlinkHref={centerSeal}
+                x="317"
+                y="25"
+                width="90"
+                height="90"
+                preserveAspectRatio="xMidYMid meet"
+              />
+
+              {/* Right Side: Institution Heading (Right Aligned to x="606", click to customize) */}
+              {!editMode && (
+                <g
+                  className="cursor-pointer"
+                  onClick={() => setIsFormModalOpen(true)}
+                >
+                  <title>Click to customize School Name, Subtitle, Motto & Logo</title>
+                  <text
+                    x="606"
+                    y="62"
+                    textAnchor="end"
+                    fontFamily="'Cinzel', 'Outfit', Georgia, serif"
+                    fontWeight="900"
+                    fontSize={fitRightTitleSize(branchNameDisplay)}
+                    letterSpacing="1.8"
+                    fill="#081d3d"
                   >
-                    <Upload className="w-2.5 h-2.5" />
-                    Change Logo
-                  </button>
-                </div>
-              ) : (
-                <div className="min-w-0 leading-tight flex flex-col items-center text-center justify-center">
-                  <h2 className="text-lg sm:text-xl font-black text-[#0c2d58] uppercase tracking-wide leading-none font-sans whitespace-nowrap text-center">
-                    {branchNameDisplay}
-                  </h2>
-                  <p className="text-[11px] sm:text-[12px] font-black text-[#0c2d58] uppercase tracking-wider mt-0.5 font-sans whitespace-nowrap text-center">
-                    {branchSubtitleDisplay}
-                  </p>
-                  <p className="text-[9px] sm:text-[10px] font-bold text-slate-600 uppercase tracking-tight mt-0.5 font-sans whitespace-nowrap text-center">
-                    {branchTaglineDisplay}
-                  </p>
-                </div>
+                    {String(branchNameDisplay || '').toUpperCase()}
+                  </text>
+                  <text
+                    x="606"
+                    y="82"
+                    textAnchor="end"
+                    fontFamily="'Cinzel', 'Outfit', Georgia, serif"
+                    fontWeight="800"
+                    fontSize={fitRightSubtitleSize(branchSubtitleDisplay)}
+                    letterSpacing="1.2"
+                    fill="#081d3d"
+                  >
+                    {String(branchSubtitleDisplay || '').toUpperCase()}
+                  </text>
+                  <text
+                    x="606"
+                    y="100"
+                    textAnchor="end"
+                    fontFamily="'Cinzel', 'Outfit', Georgia, serif"
+                    fontWeight="700"
+                    fontSize={fitRightMottoSize(branchTaglineDisplay)}
+                    letterSpacing="0.35"
+                    fill="#081d3d"
+                  >
+                    {String(branchTaglineDisplay || '').toUpperCase()}
+                  </text>
+                </g>
               )}
 
-              {/* Right Top Corner Logo with manual upload & reset */}
-              <div
-                className="relative group shrink-0 cursor-pointer"
-                onClick={() => branchLogoInputRef.current?.click()}
-                title="Click to manually upload / change branch logo"
-              >
-                <img
-                  src={branchLogoDisplay}
-                  alt={`${branchNameDisplay} Crest`}
-                  className="w-14 h-14 sm:w-16 sm:h-16 object-contain shrink-0 drop-shadow-xs transition-transform group-hover:scale-105"
+              {/* Right Logo: Uploaded school/branch logo OR dashed placeholder [LOGO] box (Moved to extreme right corner with enlarged size) */}
+              {branchLogoDisplay ? (
+                <image
+                  href={branchLogoDisplay}
+                  xlinkHref={branchLogoDisplay}
+                  x="618"
+                  y="27"
+                  width="80"
+                  height="86"
+                  preserveAspectRatio="xMidYMid meet"
+                  className="cursor-pointer"
+                  onClick={() => setIsFormModalOpen(true)}
                 />
-
-                {/* Hover / Edit Overlay (Hidden during print) */}
-                <div className="no-print absolute inset-0 flex items-center justify-center bg-black/40 opacity-0 group-hover:opacity-100 transition-opacity rounded">
-                  <span className="text-[7.5px] font-bold text-white bg-sky-700/90 px-1 py-0.5 rounded shadow-2xs flex items-center gap-0.5 pointer-events-none">
-                    <Upload className="w-2.5 h-2.5" />
-                    Upload
-                  </span>
-                </div>
-
-                {/* Reset / Clear button if a custom logo was uploaded */}
-                {hasCustomBranchLogo && (
-                  <button
-                    type="button"
-                    onClick={handleRemoveBranchLogo}
-                    className="no-print absolute -top-1.5 -right-1.5 opacity-0 group-hover:opacity-100 transition-opacity p-0.5 bg-rose-600 hover:bg-rose-700 text-white rounded-full shadow-xs cursor-pointer z-10"
-                    title="Reset to default logo"
+              ) : (
+                <g
+                  className="cursor-pointer"
+                  onClick={() => setIsFormModalOpen(true)}
+                >
+                  <title>Click to upload / customize School Logo</title>
+                  <rect
+                    x="618"
+                    y="27"
+                    width="80"
+                    height="86"
+                    rx="4"
+                    fill="#ffffff"
+                    fillOpacity="0.6"
+                    stroke="#0b2a55"
+                    strokeWidth="1"
+                    strokeDasharray="3 3"
+                    strokeOpacity="0.4"
+                  />
+                  <g transform="translate(646, 48) scale(0.9)" stroke="#0b2a55" strokeWidth="1.6" fill="none" strokeLinecap="round" strokeLinejoin="round" opacity="0.6">
+                    <rect x="3" y="3" width="18" height="18" rx="2" ry="2" />
+                    <circle cx="8.5" cy="8.5" r="1.5" />
+                    <polyline points="21 15 16 10 5 21" />
+                  </g>
+                  <text
+                    x="658"
+                    y="92"
+                    textAnchor="middle"
+                    fontFamily="Arial, sans-serif"
+                    fontWeight="bold"
+                    fontSize="8"
+                    letterSpacing="0.5"
+                    fill="#0b2a55"
+                    opacity="0.8"
                   >
-                    <X className="w-3 h-3" />
-                  </button>
-                )}
+                    LOGO
+                  </text>
+                </g>
+              )}
+            </svg>
+
+            {/* In Edit Mode: Inline right heading inputs */}
+            {editMode && (
+              <div
+                className="no-print absolute flex flex-col items-end gap-1 z-20"
+                style={{ top: '10%', right: '11.5%', maxWidth: '38%' }}
+              >
+                <div className="flex items-center gap-1">
+                  <span className="text-[9px] text-slate-400 font-mono">{(details.branchName ?? branchNameDisplay).length}/12</span>
+                  <input
+                    type="text"
+                    maxLength={12}
+                    value={details.branchName ?? branchNameDisplay}
+                    onChange={(e) => handleHeaderFieldChange('branchName', e.target.value)}
+                    className="text-right border-b border-sky-400 bg-sky-50 px-1 py-0.5 text-xs font-black text-[#0c2d58] outline-none w-36 uppercase font-serif"
+                    placeholder="Branch Name (Max 12)"
+                  />
+                </div>
+                <div className="flex items-center gap-1">
+                  <span className="text-[9px] text-slate-400 font-mono">{(details.branchSubtitle ?? branchSubtitleDisplay).length}/22</span>
+                  <input
+                    type="text"
+                    maxLength={22}
+                    value={details.branchSubtitle ?? branchSubtitleDisplay}
+                    onChange={(e) => handleHeaderFieldChange('branchSubtitle', e.target.value)}
+                    className="text-right border-b border-sky-400 bg-sky-50 px-1 py-0.5 text-[10px] font-bold text-[#0c2d58] outline-none w-44 uppercase font-sans"
+                    placeholder="Subtitle (Max 22)"
+                  />
+                </div>
+                <div className="flex items-center gap-1">
+                  <span className="text-[9px] text-slate-400 font-mono">{(details.branchTagline ?? branchTaglineDisplay).length}/45</span>
+                  <input
+                    type="text"
+                    maxLength={45}
+                    value={details.branchTagline ?? branchTaglineDisplay}
+                    onChange={(e) => handleHeaderFieldChange('branchTagline', e.target.value)}
+                    className="text-right border-b border-sky-400 bg-sky-50 px-1 py-0.5 text-[9px] font-bold text-slate-600 outline-none w-52 uppercase font-sans"
+                    placeholder="Motto / Tagline (Max 45)"
+                  />
+                </div>
               </div>
-            </div>
+            )}
           </div>
 
           {/* =========================================================================
@@ -680,8 +922,8 @@ export default function QuestionPaperCoverPage({
             <div className="flex-1 space-y-1 sm:space-y-1.5 text-xs sm:text-[12px] font-sans" style={NUMBER_FONT_STYLE}>
               {DETAIL_ROWS.map(({ field, label }) => (
                 <div key={field} className="grid grid-cols-[165px_12px_1fr] items-center">
-                  <span className="font-bold text-slate-900" style={NUMBER_FONT_STYLE}>{label}</span>
-                  <span className="font-bold text-slate-900 text-center">:</span>
+                  <span className="font-bold text-[#0c2d58]" style={{ ...NUMBER_FONT_STYLE, color: '#0c2d58' }}>{label}</span>
+                  <span className="font-bold text-[#0c2d58] text-center" style={{ color: '#0c2d58' }}>:</span>
                   <div className="min-w-0 pr-1">
                     {renderFieldValue(field)}
                   </div>
@@ -831,7 +1073,11 @@ export default function QuestionPaperCoverPage({
                 className="hidden"
               />
 
-              <div className="h-16 sm:h-20 w-full flex items-end justify-center mb-1 relative group">
+              <div
+                className="h-16 sm:h-20 w-full flex items-end justify-center mb-1 relative group cursor-pointer"
+                onClick={() => setIsFormModalOpen(true)}
+                title="Click to customize Principal Signature & School details"
+              >
                 {directorSign ? (
                   <div className="relative flex items-end justify-center h-full w-full">
                     <img
@@ -913,6 +1159,201 @@ export default function QuestionPaperCoverPage({
 
         </div>
       </div>
+      {/* =========================================================================
+          CUSTOMIZATION FORM MODAL (MATCHING MARKSHEET & CERTIFICATE)
+          ========================================================================= */}
+      {isFormModalOpen && typeof document !== 'undefined' && createPortal(
+        <div
+          className="fixed inset-0 z-[999999] flex items-center justify-center bg-black/80 backdrop-blur-md p-3 sm:p-4 print:hidden"
+          style={{ position: 'fixed', top: 0, left: 0, right: 0, bottom: 0 }}
+          onClick={() => setIsFormModalOpen(false)}
+        >
+          <div
+            className="bg-slate-900 border border-slate-700 rounded-2xl p-4 sm:p-6 max-w-xl w-full shadow-2xl text-white flex flex-col gap-4 max-h-[92vh] overflow-y-auto overscroll-contain my-auto"
+            onClick={(e) => e.stopPropagation()}
+          >
+            <div className="flex items-center justify-between border-b border-slate-700/80 pb-3">
+              <div className="flex items-center gap-2.5">
+                <div className="w-8 h-8 rounded-lg bg-amber-500/20 text-amber-400 flex items-center justify-center">
+                  <Building2 className="w-4 h-4" />
+                </div>
+                <div>
+                  <h3 className="text-sm sm:text-base font-bold text-white">
+                    Cover Page Customization Form
+                  </h3>
+                  <p className="text-[11px] text-slate-400">
+                    Update school/branch details, logo &amp; principal signature
+                  </p>
+                </div>
+              </div>
+              <button
+                type="button"
+                onClick={() => setIsFormModalOpen(false)}
+                className="p-1.5 rounded-lg text-slate-400 hover:text-white hover:bg-slate-800 transition cursor-pointer"
+              >
+                <X className="w-4 h-4" />
+              </button>
+            </div>
+
+            <div className="flex flex-col gap-3.5">
+              <div className="flex flex-col gap-1">
+                <label className="text-[11px] font-semibold text-slate-300 flex justify-between">
+                  <span>Line 1: School / Branch Name <span className="text-amber-400 font-bold">(Max 12)</span></span>
+                  <span className="text-amber-400 font-bold">{modalName.length}/12</span>
+                </label>
+                <input
+                  type="text"
+                  value={modalName}
+                  maxLength={12}
+                  placeholder="e.g. RISING STARS"
+                  onChange={(e) => {
+                    const v = e.target.value.slice(0, 12).toUpperCase();
+                    setModalName(v);
+                  }}
+                  className="px-3 py-2 bg-slate-950 border border-slate-700 rounded-lg text-white font-serif uppercase tracking-wider text-base sm:text-sm font-black focus:outline-none focus:border-amber-400"
+                />
+              </div>
+
+              <div className="flex flex-col gap-1">
+                <label className="text-[11px] font-semibold text-slate-300 flex justify-between">
+                  <span>Line 2: Subtitle / Division <span className="text-amber-400 font-bold">(Max 22)</span></span>
+                  <span className="text-amber-400 font-bold">{modalSubtitle.length}/22</span>
+                </label>
+                <input
+                  type="text"
+                  value={modalSubtitle}
+                  maxLength={22}
+                  placeholder="e.g. VISION FOUNDATION"
+                  onChange={(e) => {
+                    const v = e.target.value.slice(0, 22).toUpperCase();
+                    setModalSubtitle(v);
+                  }}
+                  className="px-3 py-2 bg-slate-950 border border-slate-700 rounded-lg text-white font-sans uppercase tracking-widest text-base sm:text-xs font-bold focus:outline-none focus:border-amber-400"
+                />
+              </div>
+
+              <div className="flex flex-col gap-1">
+                <label className="text-[11px] font-semibold text-slate-300 flex justify-between">
+                  <span>Line 3: Motto / Tagline <span className="text-amber-400 font-bold">(Max 45)</span></span>
+                  <span className="text-amber-400 font-bold">{modalTagline.length}/45</span>
+                </label>
+                <input
+                  type="text"
+                  value={modalTagline}
+                  maxLength={45}
+                  placeholder="e.g. EDUCATION • EMPOWERMENT • EXCELLENCE"
+                  onChange={(e) => {
+                    const v = e.target.value.slice(0, 45).toUpperCase();
+                    setModalTagline(v);
+                  }}
+                  className="px-3 py-2 bg-slate-950 border border-slate-700 rounded-lg text-white font-sans uppercase tracking-wider text-base sm:text-xs focus:outline-none focus:border-amber-400"
+                />
+              </div>
+
+              <div className="grid grid-cols-1 sm:grid-cols-2 gap-3 pt-2 border-t border-slate-800">
+                {/* Logo Section */}
+                <div className="bg-slate-950/70 border border-slate-800 p-3 rounded-xl flex flex-col gap-2">
+                  <span className="text-[11px] font-bold text-slate-300 flex items-center gap-1.5">
+                    <ImageIcon className="w-3.5 h-3.5 text-amber-400" />
+                    School Logo (PNG, JPG)
+                  </span>
+                  <div className="flex items-center gap-3">
+                    {customBranchLogo ? (
+                      <div className="w-12 h-12 bg-white/10 rounded-lg p-1 border border-slate-700 shrink-0 flex items-center justify-center">
+                        <img src={customBranchLogo} alt="Logo" className="max-h-full max-w-full object-contain" />
+                      </div>
+                    ) : (
+                      <div className="w-12 h-12 border border-dashed border-slate-700 rounded-lg flex items-center justify-center shrink-0 text-slate-500">
+                        <ImageIcon className="w-5 h-5" />
+                      </div>
+                    )}
+                    <div className="flex flex-col gap-1 flex-1">
+                      <input
+                        ref={modalLogoInputRef}
+                        type="file"
+                        accept="image/*"
+                        onChange={handleBranchLogoUpload}
+                        className="hidden"
+                      />
+                      <button
+                        type="button"
+                        onClick={() => (modalLogoInputRef.current || branchLogoInputRef.current)?.click()}
+                        className="px-2.5 py-1.5 bg-amber-500 hover:bg-amber-400 text-slate-950 font-bold rounded-lg text-xs transition cursor-pointer text-center"
+                      >
+                        {customBranchLogo ? 'Change Logo' : 'Upload Logo'}
+                      </button>
+                      {customBranchLogo && (
+                        <button
+                          type="button"
+                          onClick={handleRemoveBranchLogo}
+                          className="text-[10px] text-red-400 hover:underline cursor-pointer text-left"
+                        >
+                          Remove Logo
+                        </button>
+                      )}
+                    </div>
+                  </div>
+                </div>
+
+                {/* Signature Section */}
+                <div className="bg-slate-950/70 border border-slate-800 p-3 rounded-xl flex flex-col gap-2">
+                  <span className="text-[11px] font-bold text-slate-300 flex items-center gap-1.5">
+                    <PenTool className="w-3.5 h-3.5 text-sky-400" />
+                    Principal Signature (PNG, JPG)
+                  </span>
+                  <div className="flex items-center gap-3">
+                    {directorSign ? (
+                      <div className="w-12 h-12 bg-white/10 rounded-lg p-1 border border-slate-700 shrink-0 flex items-center justify-center">
+                        <img src={directorSign} alt="Signature" className="max-h-full max-w-full object-contain" />
+                      </div>
+                    ) : (
+                      <div className="w-12 h-12 border border-dashed border-slate-700 rounded-lg flex items-center justify-center shrink-0 text-slate-500">
+                        <PenTool className="w-5 h-5" />
+                      </div>
+                    )}
+                    <div className="flex flex-col gap-1 flex-1">
+                      <input
+                        ref={modalSignInputRef}
+                        type="file"
+                        accept="image/*"
+                        onChange={handleSignUpload}
+                        className="hidden"
+                      />
+                      <button
+                        type="button"
+                        onClick={() => (modalSignInputRef.current || signInputRef.current)?.click()}
+                        className="px-2.5 py-1.5 bg-sky-600 hover:bg-sky-500 text-white font-bold rounded-lg text-xs transition cursor-pointer text-center"
+                      >
+                        {directorSign ? 'Change Signature' : 'Upload Signature'}
+                      </button>
+                      {directorSign && (
+                        <button
+                          type="button"
+                          onClick={handleRemoveSign}
+                          className="text-[10px] text-red-400 hover:underline cursor-pointer text-left"
+                        >
+                          Remove Signature
+                        </button>
+                      )}
+                    </div>
+                  </div>
+                </div>
+              </div>
+            </div>
+
+            <div className="flex items-center justify-end gap-2 pt-3 border-t border-slate-800">
+              <button
+                type="button"
+                onClick={handleSaveAndDone}
+                className="px-5 py-2 bg-amber-500 hover:bg-amber-400 text-slate-950 font-bold rounded-xl text-xs sm:text-sm transition cursor-pointer shadow-md"
+              >
+                Save &amp; Done
+              </button>
+            </div>
+          </div>
+        </div>,
+        document.body
+      )}
     </div>
   );
 }

@@ -25,7 +25,8 @@ import {
   BookOpen,
   Layers,
   Loader2,
-  FileDown
+  FileDown,
+  PenTool,
 } from 'lucide-react';
 import html2canvas from 'html2canvas-pro';
 
@@ -43,7 +44,9 @@ import {
   getStudentScopeKey,
   getStudentRegisterNumber,
   generateCertificateNo,
-  getCourseSubjectTitle
+  getCourseSubjectTitle,
+  readStudentCustomHeader,
+  readStudentCustomSignature
 } from '../../utils/studentDataHelpers';
 import { ACADEMIC_STAGES, getAcademicStageFromAge } from '../../utils/academicStages';
 
@@ -185,6 +188,10 @@ function getStudentAcademicCategory(student) {
 
 // Builds the exact candidate front page details (100% matched to QuestionPaperCoverPage)
 function buildWorksheetDetails(student, slotNum = 1) {
+  const scopeKey = getStudentScopeKey(student);
+  const savedHeader = (typeof window !== 'undefined' && readStudentCustomHeader(scopeKey)) || {};
+  const savedSign = (typeof window !== 'undefined' && readStudentCustomSignature(scopeKey)) || null;
+
   const regNo = student ? getStudentRegisterNumber(student) : 'AB26-004';
   const pType =
     student?.paperType ||
@@ -215,7 +222,7 @@ function buildWorksheetDetails(student, slotNum = 1) {
     student?.studyCenter ||
     'Tenkasi';
 
-  const branchName = student?.branch
+  const defaultBranchName = student?.branch
     ? student.branch.replace(/\s+Branch$/i, '').toUpperCase()
     : 'RISING STARS';
 
@@ -242,9 +249,11 @@ function buildWorksheetDetails(student, slotNum = 1) {
     level,
     duration,
     school,
-    branchName,
-    branchSubtitle: 'VISION FOUNDATION',
-    branchTagline: 'EDUCATION • EMPOWERMENT • EXCEL',
+    branchName: savedHeader.name || defaultBranchName,
+    branchSubtitle: savedHeader.subtitle !== undefined ? savedHeader.subtitle : 'VISION FOUNDATION',
+    branchTagline: savedHeader.motto !== undefined ? savedHeader.motto : 'EDUCATION • EMPOWERMENT • EXCEL',
+    branchLogo: savedHeader.logo !== undefined ? savedHeader.logo : null,
+    directorSign: savedSign,
     category: pType,
     paperType: pType,
     testBookletTitle: 'LEVEL EXAMINATION - TEST BOOKLET',
@@ -1083,6 +1092,17 @@ export default function AdminBranchWorksheetPage({
                 )}
 
                 <div className="flex items-center gap-1.5 flex-wrap">
+                  {/* Customize School Details & Logo */}
+                  <button
+                    type="button"
+                    onClick={() => window.dispatchEvent(new CustomEvent('bsel_open_cover_customization_modal'))}
+                    className="inline-flex items-center gap-1.5 px-3 py-1.5 rounded-xl bg-amber-500/20 hover:bg-amber-500/30 text-amber-300 text-xs font-bold transition cursor-pointer border border-amber-400/40"
+                    title="Customize School Name, Logo & Principal Signature"
+                  >
+                    <PenTool className="w-3.5 h-3.5" />
+                    <span>Customize</span>
+                  </button>
+
                   {/* Download Front Page as Standalone PDF */}
                   <button
                     type="button"
