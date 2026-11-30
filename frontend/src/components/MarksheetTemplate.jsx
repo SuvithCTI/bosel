@@ -32,11 +32,11 @@ const STRIP_TEXT = '#fde68a';
 const TABLE_LEFT = 37;
 const TABLE_RIGHT = 687;
 const TABLE_TOP = 467;
-const TABLE_BOTTOM = 750;
-const TABLE_WIDTH = TABLE_RIGHT - TABLE_LEFT; // 650
 const TABLE_HEADER_TOP = 504;
 const TABLE_HEADER_H = 37;
-const TABLE_BODY_BOTTOM = 722;
+const TABLE_BODY_BOTTOM = 722; // bottom border, directly under the last subject row
+const TABLE_BOTTOM = TABLE_BODY_BOTTOM;
+const TABLE_WIDTH = TABLE_RIGHT - TABLE_LEFT; // 650
 
 // Bottom blocks snap to the table's own column lines
 const LEFT_BLOCK_X = TABLE_LEFT;        // 37
@@ -75,6 +75,9 @@ const TABLE_HEADERS = [
   ['Percentage', '%'],
 ];
 
+// Five subject rows. Row lines separate the header and the five rows,
+// and the last table line (TABLE_BODY_BOTTOM) closes the table.
+const SUBJECT_ROW_COUNT = 5;
 const ROW_LINES = [541, 577, 613, 650, 686];
 const ROW_CENTERS = [559, 595, 631, 668, 704];
 
@@ -642,14 +645,7 @@ export default function MarksheetTemplate({
       <SectionTitle x={197} y={440} w={331} h={22} fill={GOLD} text="GRADE CARD & RESULT" />
 
       {/* ---------- Subjects & Marks table ---------- */}
-      {/* White body so the background watermark does not show through the grid */}
-      <rect
-        x={TABLE_LEFT}
-        y={TABLE_TOP}
-        width={TABLE_WIDTH}
-        height={TABLE_BOTTOM - TABLE_TOP}
-        fill="#ffffff"
-      />
+      {/* Transparent body: the background watermark shows through the grid */}
       <rect
         x={TABLE_LEFT}
         y={TABLE_TOP}
@@ -748,7 +744,7 @@ export default function MarksheetTemplate({
         </text>
       ))}
 
-      {showMarks && subjects && subjects.slice(0, 5).map((sub, i) => {
+      {showMarks && subjects && subjects.slice(0, SUBJECT_ROW_COUNT).map((sub, i) => {
         const cy = ROW_CENTERS[i];
         const isEntered = isMarksEntered && sub.hasEnteredMarks !== false && sub.marks !== null && sub.marks !== undefined;
         const asm = isEntered && sub.assessment !== null && sub.assessment !== undefined ? Math.round(Number(sub.assessment)) : '-';
@@ -775,14 +771,11 @@ export default function MarksheetTemplate({
         );
       })}
 
-      {/* Separator above grade details */}
+      {/* Table bottom border */}
       <line x1={TABLE_LEFT} y1={TABLE_BODY_BOTTOM} x2={TABLE_RIGHT} y2={TABLE_BODY_BOTTOM} stroke={NAVY} strokeWidth={TABLE_OUTER_STROKE} />
-      <text x={TABLE_LEFT + 8} y="740" fontFamily="Arial, sans-serif" fontWeight="bold" fontSize="10.5" fill={NAVY}>
-        Grade Details:
-      </text>
 
       {/* ---------- Totals / Grade ---------- */}
-      <rect x={LEFT_BLOCK_X} y="766" width={LEFT_BLOCK_W} height="72" fill="#ffffff" stroke={NAVY} strokeWidth="2" />
+      <rect x={LEFT_BLOCK_X} y="766" width={LEFT_BLOCK_W} height="72" fill="none" stroke={NAVY} strokeWidth="2" />
       <NavyBand {...TOTALS_BAND} />
       <line x1={LEFT_BLOCK_X} y1="796" x2={LEFT_BLOCK_RIGHT} y2="796" stroke={NAVY} strokeWidth="1.5" />
       {totalsDividers.map((x) => (
@@ -803,7 +796,7 @@ export default function MarksheetTemplate({
       )}
 
       {/* Grade box, aligned to the table's right edge */}
-      <rect x={RIGHT_BLOCK_X} y="763" width={RIGHT_BLOCK_W} height="75" fill="#ffffff" stroke={NAVY} strokeWidth="2" />
+      <rect x={RIGHT_BLOCK_X} y="763" width={RIGHT_BLOCK_W} height="75" fill="none" stroke={NAVY} strokeWidth="2" />
       <NavyBand {...GRADE_BAND} />
       <rect x={RIGHT_BLOCK_X + 2} y="798" width={RIGHT_BLOCK_W - 4} height="38" fill={TABLE_HEADER_BLUE} />
       <line x1={RIGHT_BLOCK_X} y1="798" x2={RIGHT_BLOCK_RIGHT} y2="798" stroke={NAVY} strokeWidth="1.5" />
@@ -841,7 +834,7 @@ export default function MarksheetTemplate({
         y={REMARK_BOX.y}
         width={REMARK_BOX.w}
         height={REMARK_BOX.h}
-        fill="#ffffff"
+        fill="none"
         stroke={NAVY}
         strokeWidth="2"
       />
@@ -879,7 +872,7 @@ export default function MarksheetTemplate({
         y={DATE_BOX.y}
         width={DATE_BOX.w}
         height={DATE_BOX.h}
-        fill="#ffffff"
+        fill="none"
         stroke={NAVY}
         strokeWidth="2"
       />
