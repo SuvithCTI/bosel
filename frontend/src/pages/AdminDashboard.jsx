@@ -1413,34 +1413,89 @@ export default function AdminDashboard({ setActivePage, onLogout, onOpenCertific
   const filteredStudentsSuperAdmin = usersList
     .filter(isStudentUser)
     .filter(u => {
-      const matchSearch = 
-        u.studentName?.toLowerCase().includes(studentSearch.toLowerCase()) ||
-        u.userId?.toLowerCase().includes(studentSearch.toLowerCase()) ||
-        u.registerNumber?.toLowerCase().includes(studentSearch.toLowerCase()) ||
-        u.phone?.toLowerCase().includes(studentSearch.toLowerCase()) ||
-        u.parentName?.toLowerCase().includes(studentSearch.toLowerCase()) ||
-        u.fatherName?.toLowerCase().includes(studentSearch.toLowerCase()) ||
-        u.studentClass?.toLowerCase().includes(studentSearch.toLowerCase());
-      
+      // 1. Search Query
+      const query = (studentSearch || '').toLowerCase().trim();
+      const matchSearch = !query || [
+        u.studentName,
+        u.name,
+        u.userId,
+        u.id,
+        u.registerNumber,
+        u.registrationNo,
+        u.phone,
+        u.mobile,
+        u.parentName,
+        u.fatherName,
+        u.studentClass,
+        u.standard,
+        u.email
+      ].some(val => val && String(val).toLowerCase().includes(query));
+
+      // 2. Branch Filter
       const matchBranch = studentBranchFilter === 'All' || (() => {
-        const b = (u.branch || u.institution || '').toLowerCase();
-        const target = studentBranchFilter.toLowerCase();
-        return b.includes(target) || target.includes(b);
+        const target = (studentBranchFilter || '').toLowerCase().trim();
+        if (!target) return true;
+        const branchFields = [
+          u.branch,
+          u.institution,
+          u.studyCenter,
+          u.schoolName,
+          u.franchiseName,
+          u.district
+        ].filter(Boolean).map(v => String(v).toLowerCase());
+
+        return branchFields.some(b => b.includes(target) || target.includes(b));
       })();
 
+      // 3. Course Filter
       const matchCourse = studentCourseFilter === 'All' || (() => {
-        const p = (u.program || u.course || '').toLowerCase();
-        const target = studentCourseFilter.toLowerCase();
-        return p.includes(target) || target.includes(p);
+        const target = (studentCourseFilter || '').toLowerCase().trim();
+        if (!target) return true;
+
+        const allCourseNames = [
+          u.program,
+          u.courseName,
+          u.course,
+          ...(Array.isArray(u.selectedCourses) ? u.selectedCourses.map(c => c?.courseName || c?.name) : []),
+          ...(Array.isArray(u.courses) ? u.courses.map(c => c?.courseName || c?.name) : [])
+        ].filter(Boolean).map(v => String(v).toLowerCase()).join(' ');
+
+        if (!allCourseNames) return false;
+        if (allCourseNames.includes(target)) return true;
+
+        // Semantic keyword mappings for all official BSEL courses
+        const courseKeywords = {
+          abacus: ['abacus'],
+          handwriting: ['handwriting', 'calligraphy'],
+          phonics: ['phonics', 'syntax', 'reading'],
+          drawing: ['drawing', 'art', 'visual'],
+          memory: ['memory', 'cognitive', 'brain'],
+          bharatanatyam: ['bharatanatyam', 'dance'],
+          'ms office': ['office', 'msoffice', 'word', 'excel', 'powerpoint'],
+          html: ['html', 'web architecture'],
+          css: ['css', 'interactive design'],
+          python: ['python', 'coding'],
+          computer: ['computer', 'hardware', 'os', 'digital literacy'],
+          photoshop: ['photoshop', 'creative suite'],
+          ai: ['ai', 'prompt engineering', 'artificial intelligence'],
+          canva: ['canva'],
+          'spoken english': ['spoken english', 'public speaking', 'language'],
+          athletics: ['athletics', 'physical', 'fitness']
+        };
+
+        const keywords = courseKeywords[target] || [target];
+        return keywords.some(kw => allCourseNames.includes(kw));
       })();
 
+      // 4. Payment / Fee Status Filter
       const feeStatus = getStudentFeeStatus(u);
       const matchPayment = studentPaymentFilter === 'All' || (() => {
-        const target = studentPaymentFilter.toLowerCase();
-        if (target === 'approved' || target === 'paid') return feeStatus === 'Approved';
-        if (target === 'pending') return feeStatus === 'Pending';
-        if (target === 'rejected') return feeStatus === 'Rejected';
-        return feeStatus.toLowerCase() === target;
+        const target = (studentPaymentFilter || '').toLowerCase().trim();
+        const current = (feeStatus || '').toLowerCase();
+        if (target === 'approved' || target === 'paid') return current === 'approved' || current === 'paid';
+        if (target === 'pending') return current === 'pending';
+        if (target === 'rejected') return current === 'rejected';
+        return current === target;
       })();
 
       return matchSearch && matchBranch && matchCourse && matchPayment;
@@ -1451,14 +1506,21 @@ export default function AdminDashboard({ setActivePage, onLogout, onOpenCertific
     .filter(isStudentUser)
     .filter(u => isStudentInBranch(u, activeBranch))
     .filter(u => {
-      if (!branchStudentSearch.trim()) return true;
-      const term = branchStudentSearch.toLowerCase();
-      return (
-        u.studentName?.toLowerCase().includes(term) ||
-        u.userId?.toLowerCase().includes(term) ||
-        u.registerNumber?.toLowerCase().includes(term) ||
-        u.phone?.toLowerCase().includes(term)
-      );
+      const term = (branchStudentSearch || '').toLowerCase().trim();
+      if (!term) return true;
+      return [
+        u.studentName,
+        u.name,
+        u.userId,
+        u.id,
+        u.registerNumber,
+        u.registrationNo,
+        u.phone,
+        u.mobile,
+        u.parentName,
+        u.fatherName,
+        u.email
+      ].some(val => val && String(val).toLowerCase().includes(term));
     });
 
   // Branch Head: Batches scoped to activeBranch (still used by the Branch Overview stats)
@@ -1475,8 +1537,8 @@ export default function AdminDashboard({ setActivePage, onLogout, onOpenCertific
   // Filtered Payments for Super Admin
   const filteredPayments = paymentsList.filter(p => {
     const matchSector = paymentSectorFilter === 'All' || (() => {
-      const s = (p.sector || '').toLowerCase();
-      const f = paymentSectorFilter.toLowerCase();
+      const s = [p.sector, p.feeType, p.program, p.purpose, p.description].filter(Boolean).join(' ').toLowerCase();
+      const f = (paymentSectorFilter || '').toLowerCase().trim();
       if (f === 'course entry fee' || f === 'entry fee') return s.includes('entry') || s.includes('course') || s.includes('admission') || (s.includes('tuition') && !s.includes('monthly'));
       if (f === 'monthly fee') return s.includes('monthly');
       if (f === 'exam fee') return s.includes('exam');
@@ -1487,8 +1549,9 @@ export default function AdminDashboard({ setActivePage, onLogout, onOpenCertific
       return s === f || s.includes(f) || f.includes(s);
     })();
     const matchBranch = paymentBranchFilter === 'All' || (() => {
-      const b = (p.branch || '').toLowerCase();
-      const target = paymentBranchFilter.toLowerCase();
+      const b = (p.branch || '').toLowerCase().trim();
+      const target = (paymentBranchFilter || '').toLowerCase().trim();
+      if (!b) return false;
       return b.includes(target) || target.includes(b);
     })();
     return matchSector && matchBranch;

@@ -494,10 +494,10 @@ export default function StudentFeePayment({ student, onOpenReceipts }) {
     <>
       {/* FEE OVERVIEW CARD - 2 COLUMNS LAYOUT */}
       <section className="mx-auto mb-6 w-full max-w-5xl">
-        <div className="overflow-hidden rounded-3xl border border-slate-100/90 bg-white p-5 shadow-[0_4px_25px_-5px_rgba(0,0,0,0.06)] sm:p-7">
+        <div className="overflow-hidden rounded-3xl border-2 border-blue-500 bg-white p-5 shadow-md shadow-blue-500/5 sm:p-7">
           {/* Welcome Pill */}
           <div className="mb-5 flex justify-center">
-            <div className="w-full max-w-xs rounded-2xl border border-blue-50/80 bg-[#F6F9FD] py-2.5 px-6 text-center shadow-[0_2px_10px_rgba(15,43,92,0.04)]">
+            <div className="w-full max-w-xs rounded-2xl border border-blue-300 bg-[#F6F9FD] py-2.5 px-6 text-center shadow-xs">
               <span className="text-sm font-bold text-[#1E3A8A] sm:text-base">
                 Welcome, {displayName}!
               </span>
@@ -538,7 +538,7 @@ export default function StudentFeePayment({ student, onOpenReceipts }) {
               return (
                 <div
                   key={fee.id || fee.name}
-                  className="flex items-center justify-between rounded-2xl border border-slate-100 bg-[#FAFCFF] hover:bg-[#F3F7FD] p-3.5 sm:p-4 transition-all shadow-[0_1px_4px_rgba(0,0,0,0.02)]"
+                  className="flex items-center justify-between rounded-2xl border border-blue-200 bg-[#FAFCFF] hover:bg-[#F3F7FD] hover:border-blue-400 p-3.5 sm:p-4 transition-all shadow-xs"
                 >
                   {/* Left: Icon + Title & Amount */}
                   <div className="flex items-center gap-3.5 min-w-0">

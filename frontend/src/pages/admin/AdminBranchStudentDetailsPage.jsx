@@ -514,26 +514,37 @@ export default function AdminBranchStudentDetailsPage({
 
       // 4. Class Filter
       if (classFilter !== 'All') {
-        const itemClass = (item.standard || item.class || item.className || item.grade || '').toLowerCase();
+        const acad = getStudentAcademicCategory(item);
+        const itemClass = [acad.className, item.studentClass, item.standard, item.class, item.className, item.grade].filter(Boolean).map(v => String(v).toLowerCase()).join(' ');
         const targetClass = classFilter.toLowerCase();
         if (!itemClass.includes(targetClass)) return false;
       }
 
       // 5. Level Filter
       if (levelFilter !== 'All') {
-        const itemLevel = (item.level || item.grade || item.courseLevel || '').toLowerCase();
-        const targetLevel = levelFilter.toLowerCase().replace('_', ' '); // "level 1"
-        if (!itemLevel.includes(targetLevel) && !itemLevel.includes(levelFilter.toLowerCase())) return false;
+        const acad = getStudentAcademicCategory(item);
+        const targetNum = parseInt(levelFilter.toLowerCase().replace('level_', '').replace('level ', '').trim(), 10);
+        const itemLevel = [acad.level, item.level, item.grade, item.courseLevel].filter(Boolean).map(v => String(v).toLowerCase()).join(' ');
+        const targetLevel = `level ${targetNum}`;
+        const numMatch = !isNaN(targetNum) && acad.levelNum === targetNum;
+        if (!numMatch && !itemLevel.includes(targetLevel) && !itemLevel.includes(levelFilter.toLowerCase())) return false;
       }
 
       // 6. Course Filter
       if (courseFilter !== 'All') {
         const selectedCourseObj = allCourses.find((c) => c.value === courseFilter);
-        const itemCourse = (item.courseName || item.program || '').toLowerCase();
+        const allCourseTexts = [
+          item.courseName,
+          item.program,
+          item.course,
+          ...(Array.isArray(item.selectedCourses) ? item.selectedCourses.map(c => c?.courseName || c?.name) : []),
+          ...(Array.isArray(item.courses) ? item.courses.map(c => c?.courseName || c?.name) : [])
+        ].filter(Boolean).map(v => String(v).toLowerCase()).join(' ');
+
         if (selectedCourseObj && selectedCourseObj.keywords) {
-          const match = selectedCourseObj.keywords.some((kw) => itemCourse.includes(kw.toLowerCase()));
-          if (!match && !itemCourse.includes(courseFilter.toLowerCase())) return false;
-        } else if (!itemCourse.includes(courseFilter.toLowerCase())) {
+          const match = selectedCourseObj.keywords.some((kw) => allCourseTexts.includes(kw.toLowerCase()));
+          if (!match && !allCourseTexts.includes(courseFilter.toLowerCase())) return false;
+        } else if (!allCourseTexts.includes(courseFilter.toLowerCase())) {
           return false;
         }
       }

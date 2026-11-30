@@ -540,6 +540,12 @@ export default function AdminBranchWorksheetPage({
     branchStudents.forEach((s) => {
       const c = s.course || s.courseName || s.program;
       if (c && typeof c === 'string') set.add(c.trim());
+      if (Array.isArray(s.selectedCourses)) {
+        s.selectedCourses.forEach(sc => {
+          const scName = sc?.courseName || sc?.name;
+          if (scName) set.add(scName.trim());
+        });
+      }
     });
     return Array.from(set).sort();
   }, [branchStudents]);
@@ -560,8 +566,16 @@ export default function AdminBranchWorksheetPage({
 
       // Course filter
       if (courseFilter !== 'All') {
-        const c = student.course || student.courseName || student.program || '';
-        if (c.toLowerCase() !== courseFilter.toLowerCase()) return false;
+        const target = courseFilter.toLowerCase().trim();
+        const studentCourses = [
+          student.course,
+          student.courseName,
+          student.program,
+          ...(Array.isArray(student.selectedCourses) ? student.selectedCourses.map(sc => sc?.courseName || sc?.name) : [])
+        ].filter(Boolean).map(v => String(v).toLowerCase());
+
+        const hasMatch = studentCourses.some(c => c === target || c.includes(target) || target.includes(c));
+        if (!hasMatch) return false;
       }
 
       // Search term

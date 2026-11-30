@@ -318,9 +318,16 @@ export default function AdminBranchStudentsPage({
   // Filter students based on course, category, class, and level
   const filteredStudents = useMemo(() => {
     return (branchStudents || []).filter(isStudentUser).filter(student => {
-      // Course filter (matches 14 official programs)
+      // Course filter (matches official programs)
       if (branchCourseFilter && branchCourseFilter !== 'All') {
-        const prog = (student.program || student.courseName || '').toLowerCase();
+        const prog = [
+          student.program,
+          student.courseName,
+          student.course,
+          ...(Array.isArray(student.selectedCourses) ? student.selectedCourses.map(c => c?.courseName || c?.name) : []),
+          ...(Array.isArray(student.courses) ? student.courses.map(c => c?.courseName || c?.name) : [])
+        ].filter(Boolean).map(v => String(v).toLowerCase()).join(' ');
+
         const selectedCourse = allCourses.find(c => c.value === branchCourseFilter);
         const targetVal = branchCourseFilter.toLowerCase();
         const keywords = selectedCourse?.keywords || [];
@@ -365,10 +372,11 @@ export default function AdminBranchStudentsPage({
       // Level filter (Level 1 to Level 9)
       if (branchLevelFilter && branchLevelFilter !== 'All') {
         const lf = branchLevelFilter.toLowerCase();
-        const targetNum = lf.replace('level_', '').replace('level ', '').trim();
+        const targetNum = parseInt(lf.replace('level_', '').replace('level ', '').trim(), 10);
         const targetStr = `level ${targetNum}`;
-        const sLevelStr = String(acadCat.level || student.grade || student.level || '').toLowerCase();
-        if (!sLevelStr.includes(targetStr)) return false;
+        const sLevelStr = String(acadCat.level || student.grade || student.level || student.courseLevel || '').toLowerCase();
+        const numMatch = !isNaN(targetNum) && acadCat.levelNum === targetNum;
+        if (!numMatch && !sLevelStr.includes(targetStr)) return false;
       }
 
       return true;

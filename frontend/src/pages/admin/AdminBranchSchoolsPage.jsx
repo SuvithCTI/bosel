@@ -1,4 +1,4 @@
-import React, { useState, useEffect, useRef } from 'react';
+import React, { useState, useEffect, useRef, useMemo } from 'react';
 import {
   School,
   Building,
@@ -15,7 +15,8 @@ import {
   Sparkles,
   X,
   Save,
-  Check
+  Check,
+  Search
 } from 'lucide-react';
 import {
   getStoredSchools,
@@ -34,10 +35,23 @@ export default function AdminBranchSchoolsPage({
   handleTabSelect = () => {}
 }) {
   const [schools, setSchools] = useState(() => getStoredSchools(activeBranch));
+  const [searchTerm, setSearchTerm] = useState('');
   const [showAddModal, setShowAddModal] = useState(false);
   const [editingSchool, setEditingSchool] = useState(null);
   const [visiblePasswords, setVisiblePasswords] = useState({});
   const [brandingModalSchool, setBrandingModalSchool] = useState(null);
+
+  const filteredSchools = useMemo(() => {
+    if (!searchTerm.trim()) return schools;
+    const q = searchTerm.toLowerCase().trim();
+    return schools.filter(sch =>
+      (sch.name && sch.name.toLowerCase().includes(q)) ||
+      (sch.coordinator && sch.coordinator.toLowerCase().includes(q)) ||
+      (sch.city && sch.city.toLowerCase().includes(q)) ||
+      (sch.phone && sch.phone.includes(q)) ||
+      (sch.userId && sch.userId.toLowerCase().includes(q))
+    );
+  }, [schools, searchTerm]);
 
   // Form State for Add / Edit
   const [schoolForm, setSchoolForm] = useState({
@@ -245,12 +259,23 @@ export default function AdminBranchSchoolsPage({
           </div>
         </div>
 
-        {/* Action Buttons */}
-        <div className="flex flex-wrap items-center gap-2.5">
+        {/* Action Buttons & Search */}
+        <div className="flex flex-wrap items-center gap-2.5 w-full md:w-auto">
+          <div className="relative flex-1 md:w-52 min-w-[170px]">
+            <Search className="w-3.5 h-3.5 text-slate-400 absolute left-2.5 top-1/2 -translate-y-1/2" />
+            <input
+              type="text"
+              value={searchTerm}
+              onChange={(e) => setSearchTerm(e.target.value)}
+              placeholder="Search schools..."
+              className="w-full pl-8 pr-2.5 py-2 text-xs border border-slate-200 rounded-xl focus:border-indigo-500 focus:ring-1 focus:ring-indigo-100 outline-none bg-slate-50/50 hover:bg-white focus:bg-white transition"
+            />
+          </div>
+
           <button
             type="button"
             onClick={handleOpenAdd}
-            className="flex-1 sm:flex-initial px-4 py-2.5 bg-[#0c234b] hover:bg-[#153a78] text-white text-xs font-black rounded-xl transition flex items-center justify-center gap-2 shadow-sm cursor-pointer"
+            className="flex-1 md:flex-initial px-4 py-2.5 bg-[#0c234b] hover:bg-[#153a78] text-white text-xs font-black rounded-xl transition flex items-center justify-center gap-2 shadow-sm cursor-pointer shrink-0"
           >
             <Plus className="w-4 h-4 text-amber-400" />
             <span>Add New School</span>
@@ -260,7 +285,12 @@ export default function AdminBranchSchoolsPage({
 
       {/* Schools Cards Grid */}
       <div className="grid grid-cols-2 md:grid-cols-2 xl:grid-cols-3 gap-2 sm:gap-5">
-        {schools.map((sch) => (
+        {filteredSchools.length === 0 ? (
+          <div className="col-span-full py-12 text-center text-xs text-slate-400 font-semibold bg-white rounded-2xl border border-slate-200">
+            No affiliated schools found matching your search.
+          </div>
+        ) : (
+          filteredSchools.map((sch) => (
           <div
             key={sch.id}
             className="bg-white rounded-xl sm:rounded-2xl border border-slate-200 p-2.5 sm:p-5 shadow-sm hover:shadow-md transition-all flex flex-col justify-between gap-2 sm:gap-4 group"
@@ -387,7 +417,8 @@ export default function AdminBranchSchoolsPage({
               </button>
             </div>
           </div>
-        ))}
+        ))
+      )}
       </div>
 
       {/* DEDICATED SEPARATE CERTIFICATE BRANDING MODAL FOR SCHOOLS */}
