@@ -31,6 +31,7 @@ import {
   deleteStaffMember
 } from '../../utils/staffStorage';
 import { setActiveSession } from '../../utils/authStorage';
+import { validateCredentialId } from '../../utils/credentialValidator';
 
 export default function AdminBranchStaffPage({
   activeBranch = 'Tenkasi Branch',
@@ -85,12 +86,10 @@ export default function AdminBranchStaffPage({
   // Open modal for new staff
   const handleOpenAddModal = () => {
     setEditingStaffId(null);
-    const branchPrefix = activeBranch.toLowerCase().replace(/[^a-z0-9]/g, '').replace('branch', '') || 'branch';
-    const randomSuffix = Math.floor(10 + Math.random() * 90);
     setFormData({
       name: '',
       designation: 'Senior Academic Instructor',
-      userId: `staff.${branchPrefix}${randomSuffix}`,
+      userId: '9865219131',
       password: 'staff123',
       phone: '9865219131',
       email: '',
@@ -118,15 +117,28 @@ export default function AdminBranchStaffPage({
     setShowModal(true);
   };
 
-  // Auto-generate suggested User ID based on staff name
+  // Auto-generate suggested User ID based on staff phone or email
   const handleGenerateUserId = () => {
-    const branchClean = activeBranch.toLowerCase().replace(/[^a-z0-9]/g, '').replace('branch', '') || 'tenkasi';
-    const nameClean = (formData.name || 'instructor').toLowerCase().replace(/[^a-z0-9]/g, '').slice(0, 8);
-    const newUserId = `staff.${branchClean}.${nameClean || 'user'}`;
+    const cleanPhone = (formData.phone || '').replace(/\D/g, '').slice(-10);
+    if (cleanPhone.length === 10) {
+      setFormData((prev) => ({
+        ...prev,
+        userId: cleanPhone
+      }));
+      return;
+    }
+    if (formData.email && /^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(formData.email.trim())) {
+      setFormData((prev) => ({
+        ...prev,
+        userId: prev.email.trim().toLowerCase()
+      }));
+      return;
+    }
+    const randPhone = '98' + Math.floor(10000000 + Math.random() * 90000000);
     setFormData((prev) => ({
       ...prev,
-      userId: newUserId,
-      email: prev.email || `${newUserId}@bsel.org`
+      userId: randPhone,
+      phone: prev.phone || randPhone
     }));
   };
 
@@ -155,6 +167,13 @@ export default function AdminBranchStaffPage({
       setFormError('Please enter a valid User ID for login.');
       return;
     }
+
+    const credValidation = validateCredentialId(formData.userId);
+    if (!credValidation.isValid) {
+      setFormError(credValidation.error);
+      return;
+    }
+
     if (!formData.password.trim()) {
       setFormError('Please enter a login password.');
       return;
@@ -165,10 +184,10 @@ export default function AdminBranchStaffPage({
       id: editingStaffId || undefined,
       name: formData.name.trim(),
       designation: (formData.designation || 'Academic Staff').trim(),
-      userId: formData.userId.trim().toLowerCase(),
+      userId: credValidation.value,
       password: formData.password.trim(),
       phone: formData.phone.trim(),
-      email: (formData.email.trim() || `${formData.userId.trim().toLowerCase()}@bsel.org`).toLowerCase(),
+      email: (formData.email.trim() || `${credValidation.value}@bsel.org`).toLowerCase(),
       branch: activeBranch,
       branchCode: 'BSEL-BR-101',
       assignedUnit: unitTitle,
@@ -551,19 +570,20 @@ export default function AdminBranchStaffPage({
               <div className="grid grid-cols-2 gap-2 sm:gap-3">
                 <div>
                   <label className="font-bold text-slate-700 block mb-0.5 sm:mb-1 text-[11px] sm:text-xs truncate">
-                    Staff User ID *
+                    Staff User ID (Mobile or Email) *
                   </label>
                   <div className="relative">
                     <input
                       type="text"
                       required
-                      placeholder="e.g. staff.tenkasi"
+                      placeholder="10-digit Mobile or Email ID"
                       value={formData.userId}
                       onChange={(e) => setFormData({ ...formData, userId: e.target.value })}
                       className="w-full font-mono text-[11px] sm:text-xs font-bold pl-2.5 pr-6 sm:pr-8 py-1.5 sm:py-2 bg-slate-50 border border-slate-200 rounded-xl text-slate-900 focus:outline-none focus:ring-2 focus:ring-[#0c234b]/20 focus:border-[#0c234b]"
                     />
                     <Lock className="w-3 h-3 sm:w-3.5 sm:h-3.5 text-slate-400 absolute right-2 sm:right-3 top-1/2 -translate-y-1/2" />
                   </div>
+                  <p className="text-[10px] text-slate-500 mt-0.5">Must be 10-digit mobile or valid email</p>
                 </div>
 
                 <div>

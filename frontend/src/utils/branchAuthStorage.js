@@ -2,6 +2,7 @@
 // Format requested by Super Admin:
 // Email: bsel+<districtname>@bsel.org (and accepts bsel+<districtname>, bsel<districtname>)
 // Password: <districtname>+bsel (and accepts <districtname>bsel)
+import { validateCredentialId } from './credentialValidator';
 
 export const TAMIL_NADU_DISTRICTS = [
   'Ariyalur',
@@ -251,6 +252,11 @@ export const createBranchCredentials = (branch, userId, password) => {
   const cleanPassword = String(password || '').trim();
   if (!cleanUserId || !cleanPassword) {
     return { success: false, message: 'Enter both a User ID and password.' };
+  }
+
+  const validation = validateCredentialId(cleanUserId);
+  if (!validation.isValid) {
+    return { success: false, message: validation.error };
   }
 
   try {

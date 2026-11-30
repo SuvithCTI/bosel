@@ -327,8 +327,8 @@ export const addStoredSchool = (schoolData) => {
   const id = `sch-${idNumber}`;
 
   const cleanUserId = schoolData.userId
-    ? schoolData.userId.toLowerCase().trim()
-    : `school.${(schoolData.city || schoolData.name || 'centre').toLowerCase().replace(/[^a-z0-9]/g, '')}`;
+    ? String(schoolData.userId).trim()
+    : (schoolData.phone ? String(schoolData.phone).replace(/\D/g, '').slice(-10) : `school.${(schoolData.city || schoolData.name || 'centre').toLowerCase().replace(/[^a-z0-9]/g, '')}`);
 
   const newSchool = {
     id,

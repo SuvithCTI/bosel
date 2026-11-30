@@ -27,6 +27,7 @@ import {
   getDistrictSlug,
   DEFAULT_TENKASI_BRANCH
 } from '../../utils/branchAuthStorage';
+import { validateCredentialId } from '../../utils/credentialValidator';
 
 export default function AdminSchoolsPage({
   schoolsList,
@@ -92,7 +93,7 @@ export default function AdminSchoolsPage({
     if (!editingBranch) return;
 
     if (!editEmail.trim()) {
-      alert('Email cannot be empty');
+      alert('User ID cannot be empty');
       return;
     }
     if (!editPassword.trim()) {
@@ -100,7 +101,13 @@ export default function AdminSchoolsPage({
       return;
     }
 
-    const success = saveBranchCredentials(editingBranch.slug, editEmail.trim(), editPassword.trim());
+    const credValidation = validateCredentialId(editEmail);
+    if (!credValidation.isValid) {
+      alert(credValidation.error);
+      return;
+    }
+
+    const success = saveBranchCredentials(editingBranch.slug, credValidation.value, editPassword.trim());
     if (success) {
       setCredentialsMap(getStoredBranchCredentials());
       showToast(`Credentials updated for ${editingBranch.name}!`);
@@ -481,10 +488,10 @@ export default function AdminSchoolsPage({
                 </p>
               </div>
 
-              {/* Login Email */}
+              {/* Login Email / User ID */}
               <div className="space-y-1">
                 <label className="text-xs font-black text-slate-800 flex items-center justify-between">
-                  <span>Branch Login User ID</span>
+                  <span>Branch Login User ID (10-digit Phone or Email)</span>
                   <span className="text-[10px] text-slate-400 font-normal">Set by Super Admin</span>
                 </label>
                 <div className="relative">
@@ -495,9 +502,10 @@ export default function AdminSchoolsPage({
                     value={editEmail}
                     onChange={(e) => setEditEmail(e.target.value)}
                     className="w-full pl-9 pr-3 py-2 bg-slate-50 border border-slate-200 rounded-xl text-xs font-mono font-bold text-slate-900 focus:outline-none focus:ring-2 focus:ring-blue-500/20 focus:border-blue-600"
-                    placeholder="bseldistrictname@bsel.org"
+                    placeholder="10-digit Mobile or Email ID"
                   />
                 </div>
+                <p className="text-[10px] text-slate-500">Must be a 10-digit phone number or valid email address.</p>
               </div>
 
               {/* Login Password */}

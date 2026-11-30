@@ -1,4 +1,4 @@
-import React, { useState, useEffect, useRef } from 'react';
+import React, { useState, useEffect, useRef, useMemo } from 'react';
 import {
   Building2,
   Building,
@@ -21,7 +21,8 @@ import {
   X,
   Save,
   Image as ImageIcon,
-  PenTool
+  PenTool,
+  Search
 } from 'lucide-react';
 
 import {
@@ -33,6 +34,7 @@ import {
 } from '../../utils/franchiseStorage';
 import { setActiveSession, getActiveSession } from '../../utils/authStorage';
 import FranchiseCertificateBrandingModal from '../../components/FranchiseCertificateBrandingModal';
+import { validateCredentialId } from '../../utils/credentialValidator';
 
 export default function AdminBranchFranchisesPage({
   activeBranch = 'Tenkasi Branch',
@@ -41,10 +43,24 @@ export default function AdminBranchFranchisesPage({
   handleTabSelect
 }) {
   const [franchises, setFranchises] = useState(() => getStoredFranchises(activeBranch));
+  const [searchTerm, setSearchTerm] = useState('');
   const [showAddModal, setShowAddModal] = useState(false);
   const [editingFranchise, setEditingFranchise] = useState(null);
   const [visiblePasswords, setVisiblePasswords] = useState({});
   const [brandingModalFranchise, setBrandingModalFranchise] = useState(null);
+
+  const filteredFranchises = useMemo(() => {
+    if (!searchTerm.trim()) return franchises;
+    const q = searchTerm.toLowerCase().trim();
+    return franchises.filter(fc =>
+      (fc.name && fc.name.toLowerCase().includes(q)) ||
+      (fc.coordinator && fc.coordinator.toLowerCase().includes(q)) ||
+      (fc.city && fc.city.toLowerCase().includes(q)) ||
+      (fc.code && fc.code.toLowerCase().includes(q)) ||
+      (fc.phone && fc.phone.includes(q)) ||
+      (fc.userId && fc.userId.toLowerCase().includes(q))
+    );
+  }, [franchises, searchTerm]);
 
   // Hidden file inputs for modal
   const modalLogoRef = useRef(null);
@@ -96,7 +112,6 @@ export default function AdminBranchFranchisesPage({
 
   // Open Add Modal
   const handleOpenAdd = () => {
-    const nextNum = (franchises.length + 101);
     setEditingFranchise(null);
     setFranchiseForm({
       name: '',
@@ -105,7 +120,7 @@ export default function AdminBranchFranchisesPage({
       coordinator: '',
       phone: '',
       email: '',
-      userId: `franchise.fc${nextNum}`,
+      userId: '',
       password: 'franchise123',
       schoolName: '',
       subtitle: 'VISION FOUNDATION',
@@ -147,9 +162,17 @@ export default function AdminBranchFranchisesPage({
       return;
     }
 
+    const credValidation = validateCredentialId(franchiseForm.userId);
+    if (!credValidation.isValid) {
+      showToast(credValidation.error);
+      alert(credValidation.error);
+      return;
+    }
+
     const payload = {
       ...franchiseForm,
       name: franchiseForm.name.trim(),
+      userId: credValidation.value,
       branch: activeBranch,
       schoolName: (franchiseForm.schoolName || franchiseForm.name).slice(0, 16).toUpperCase(),
       subtitle: (franchiseForm.subtitle || 'VISION FOUNDATION').slice(0, 22).toUpperCase(),
@@ -254,12 +277,23 @@ export default function AdminBranchFranchisesPage({
           </div>
         </div>
 
-        {/* Action Buttons */}
-        <div className="flex flex-wrap items-center gap-2.5">
+        {/* Action Buttons & Search */}
+        <div className="flex flex-wrap items-center gap-2.5 w-full md:w-auto">
+          <div className="relative flex-1 md:w-52 min-w-[170px]">
+            <Search className="w-3.5 h-3.5 text-slate-400 absolute left-2.5 top-1/2 -translate-y-1/2" />
+            <input
+              type="text"
+              value={searchTerm}
+              onChange={(e) => setSearchTerm(e.target.value)}
+              placeholder="Search franchises..."
+              className="w-full pl-8 pr-2.5 py-2 text-xs border border-slate-200 rounded-xl focus:border-indigo-500 focus:ring-1 focus:ring-indigo-100 outline-none bg-slate-50/50 hover:bg-white focus:bg-white transition"
+            />
+          </div>
+
           <button
             type="button"
             onClick={handleOpenAdd}
-            className="flex-1 sm:flex-initial px-4 py-2.5 bg-[#0c234b] hover:bg-[#153a78] text-white text-xs font-black rounded-xl transition flex items-center justify-center gap-2 shadow-sm cursor-pointer"
+            className="flex-1 md:flex-initial px-4 py-2.5 bg-[#0c234b] hover:bg-[#153a78] text-white text-xs font-black rounded-xl transition flex items-center justify-center gap-2 shadow-sm cursor-pointer shrink-0"
           >
             <Plus className="w-4 h-4 text-amber-400" />
             <span>Add New Franchise</span>
@@ -269,7 +303,12 @@ export default function AdminBranchFranchisesPage({
 
       {/* Franchises Cards Grid */}
       <div className="grid grid-cols-2 md:grid-cols-2 xl:grid-cols-3 gap-2 sm:gap-5">
-        {franchises.map((fc) => (
+        {filteredFranchises.length === 0 ? (
+          <div className="col-span-full py-12 text-center text-xs text-slate-400 font-semibold bg-white rounded-2xl border border-slate-200">
+            No authorized franchises found matching your search.
+          </div>
+        ) : (
+          filteredFranchises.map((fc) => (
           <div
             key={fc.id}
             className="bg-white rounded-xl sm:rounded-2xl border border-slate-200 p-2.5 sm:p-5 shadow-sm hover:shadow-md transition-all flex flex-col justify-between gap-2 sm:gap-4 group"
@@ -396,7 +435,8 @@ export default function AdminBranchFranchisesPage({
               </button>
             </div>
           </div>
-        ))}
+        ))
+      )}
       </div>
 
       {/* DEDICATED SEPARATE CERTIFICATE BRANDING MODAL (Stores details uniquely in that franchise) */}
@@ -530,16 +570,17 @@ export default function AdminBranchFranchisesPage({
                 {/* Login User ID */}
                 <div className="col-span-1">
                   <label className="block text-slate-700 font-bold mb-0.5 sm:mb-1 text-[11px] sm:text-xs truncate">
-                    Login User ID *
+                    Login User ID (Mobile or Email) *
                   </label>
                   <input
                     type="text"
                     required
                     value={franchiseForm.userId}
-                    onChange={(e) => setFranchiseForm({ ...franchiseForm, userId: e.target.value.toLowerCase().trim() })}
-                    placeholder="e.g. franchise.tenkasi"
-                    className="w-full px-2.5 py-1.5 sm:px-3 sm:py-2 bg-slate-50 border border-slate-300 rounded-xl font-mono font-bold focus:bg-white focus:border-sky-500 outline-none lowercase text-xs"
+                    onChange={(e) => setFranchiseForm({ ...franchiseForm, userId: e.target.value.trim() })}
+                    placeholder="10-digit Mobile or Email ID"
+                    className="w-full px-2.5 py-1.5 sm:px-3 sm:py-2 bg-slate-50 border border-slate-300 rounded-xl font-mono font-bold focus:bg-white focus:border-sky-500 outline-none text-xs"
                   />
+                  <p className="text-[10px] text-slate-500 mt-0.5">Must be 10-digit mobile or valid email</p>
                 </div>
 
                 {/* Password */}

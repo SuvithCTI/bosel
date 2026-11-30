@@ -7,7 +7,8 @@ import {
   Plus,
   Printer,
   Trash2,
-  CheckSquare
+  CheckSquare,
+  Search
 } from 'lucide-react';
 
 const RECEIPTS_PER_SHEET = 3;
@@ -27,6 +28,23 @@ export default function AdminPaymentsPage({
   showToast
 }) {
   const allBranches = useMemo(() => getAllDistrictBranches(), []);
+  const [searchQuery, setSearchQuery] = useState('');
+
+  // Search-filtered dataset
+  const displayedPayments = useMemo(() => {
+    if (!searchQuery.trim()) return filteredPayments;
+    const q = searchQuery.toLowerCase().trim();
+    return filteredPayments.filter((p) =>
+      (p.payerName && p.payerName.toLowerCase().includes(q)) ||
+      (p.receiptNo && p.receiptNo.toLowerCase().includes(q)) ||
+      (p.id && String(p.id).toLowerCase().includes(q)) ||
+      (p.program && p.program.toLowerCase().includes(q)) ||
+      (p.paymentMode && p.paymentMode.toLowerCase().includes(q)) ||
+      (p.branch && p.branch.toLowerCase().includes(q)) ||
+      (p.sector && p.sector.toLowerCase().includes(q)) ||
+      (p.amount && String(p.amount).includes(q))
+    );
+  }, [filteredPayments, searchQuery]);
 
   // ---- selection mode (checkboxes hidden until "Select Records" is clicked) ----
   const [isSelectionMode, setIsSelectionMode] = useState(false);
@@ -35,15 +53,15 @@ export default function AdminPaymentsPage({
 
   // only payments that are currently visible can be printed (keeps table order)
   const selectedPayments = useMemo(
-    () => filteredPayments.filter((payment) =>
+    () => displayedPayments.filter((payment) =>
       selectedIds.includes(getPaymentSelectionKey(payment))
     ),
-    [filteredPayments, selectedIds]
+    [displayedPayments, selectedIds]
   );
 
   const allSelected =
-    filteredPayments.length > 0 &&
-    selectedPayments.length === filteredPayments.length;
+    displayedPayments.length > 0 &&
+    selectedPayments.length === displayedPayments.length;
   const someSelected = selectedPayments.length > 0 && !allSelected;
 
   // "-" state on the header checkbox when only some rows are ticked
@@ -60,7 +78,7 @@ export default function AdminPaymentsPage({
     setSelectedIds(
       allSelected
         ? []
-        : filteredPayments.map(getPaymentSelectionKey)
+        : displayedPayments.map(getPaymentSelectionKey)
     );
 
   const exitSelection = () => {
@@ -177,8 +195,20 @@ export default function AdminPaymentsPage({
       </div>
 
       {/* Filter Bar */}
-      <div className="bg-white p-3 sm:p-3.5 rounded-xl border border-slate-200 flex flex-col sm:flex-row sm:items-center sm:justify-between gap-2.5">
-        <div className="flex flex-col sm:flex-row sm:items-center gap-2 w-full sm:w-auto">
+      <div className="bg-white p-3 sm:p-3.5 rounded-xl border border-slate-200 flex flex-col lg:flex-row lg:items-center justify-between gap-2.5">
+        <div className="flex flex-col sm:flex-row sm:items-center gap-2 w-full lg:w-auto">
+          {/* Search Input */}
+          <div className="relative flex-1 sm:w-52 min-w-[170px]">
+            <Search className="w-3.5 h-3.5 text-slate-400 absolute left-2.5 top-1/2 -translate-y-1/2" />
+            <input
+              type="text"
+              value={searchQuery}
+              onChange={(e) => setSearchQuery(e.target.value)}
+              placeholder="Search candidate, receipt..."
+              className="w-full pl-8 pr-2.5 py-1.5 text-xs border border-slate-300 rounded-lg outline-none font-bold bg-white text-slate-800 shadow-2xs focus:border-sky-500 focus:ring-1 focus:ring-sky-100 transition"
+            />
+          </div>
+
           <div className="flex items-center gap-2 w-full sm:w-auto">
             <span className="text-xs font-bold text-slate-500 shrink-0 w-20 sm:w-auto">Fee Sector:</span>
             <select
@@ -214,9 +244,9 @@ export default function AdminPaymentsPage({
           </div>
         </div>
 
-        <div className="flex flex-col sm:flex-row sm:items-center justify-between sm:justify-end gap-2 sm:gap-3 w-full sm:w-auto pt-2 sm:pt-0 border-t sm:border-t-0 border-slate-100">
+        <div className="flex flex-col sm:flex-row sm:items-center justify-between sm:justify-end gap-2 sm:gap-3 w-full lg:w-auto pt-2 lg:pt-0 border-t lg:border-t-0 border-slate-100">
           <div className="text-xs font-black text-emerald-800 flex items-center justify-between sm:block">
-            <span>Filtered Total: ₹{filteredPayments.reduce((acc, p) => acc + (p.amountNum || 0), 0).toLocaleString('en-IN')}</span>
+            <span>Filtered Total: ₹{displayedPayments.reduce((acc, p) => acc + (p.amountNum || parseInt(String(p.amount || 0).replace(/\D/g, ''), 10) || 0), 0).toLocaleString('en-IN')}</span>
           </div>
 
           {/* Bulk print controls: only in selection mode */}
@@ -244,10 +274,10 @@ export default function AdminPaymentsPage({
                 onClick={handlePrintSelected}
                 disabled={selectedPayments.length === 0}
                 className="px-3.5 py-1.5 bg-[#081d3d] hover:bg-[#172b4d] disabled:bg-slate-300 disabled:cursor-not-allowed text-white rounded-lg text-xs font-black transition flex items-center gap-1.5 cursor-pointer"
-                title="Prints 3 receipts per A4 sheet"
+                title="Print selected receipts (1 copy per selected receipt)"
               >
                 <Printer className="w-4 h-4" />
-                <span>Print Selected (3 per A4)</span>
+                <span>Print Selected ({selectedPayments.length} Receipt{selectedPayments.length === 1 ? '' : 's'})</span>
               </button>
 
               <button
@@ -278,7 +308,7 @@ export default function AdminPaymentsPage({
                       type="checkbox"
                       checked={allSelected}
                       onChange={toggleAll}
-                      disabled={filteredPayments.length === 0}
+                      disabled={displayedPayments.length === 0}
                       className="w-4 h-4 accent-emerald-500 cursor-pointer"
                       title="Select all"
                       aria-label="Select all payments"
@@ -295,9 +325,16 @@ export default function AdminPaymentsPage({
             </thead>
 
             <tbody className="divide-y divide-slate-100 font-medium">
-              {filteredPayments.map((payment) => {
-                const paymentKey = getPaymentSelectionKey(payment);
-                const isSelected = selectedIds.includes(paymentKey);
+              {displayedPayments.length === 0 ? (
+                <tr>
+                  <td colSpan={isSelectionMode ? 7 : 6} className="py-10 text-center text-xs text-slate-400 font-semibold">
+                    No payment records found matching your filter criteria.
+                  </td>
+                </tr>
+              ) : (
+                displayedPayments.map((payment) => {
+                  const paymentKey = getPaymentSelectionKey(payment);
+                  const isSelected = selectedIds.includes(paymentKey);
 
                 return (
                   <tr
@@ -381,15 +418,7 @@ export default function AdminPaymentsPage({
                     </td>
                   </tr>
                 );
-              })}
-
-              {filteredPayments.length === 0 && (
-                <tr>
-                  <td colSpan={isSelectionMode ? 7 : 6} className="py-8 text-center text-slate-400 font-bold">
-                    No payments match the selected filters.
-                  </td>
-                </tr>
-              )}
+              }))}
             </tbody>
           </table>
         </div>

@@ -22,6 +22,7 @@ import {
   saveStudentCustomSignature,
 } from '../utils/studentDataHelpers';
 import { getCoursePrefix, getActiveSession } from '../utils/authStorage';
+import { resolveBranchDetails } from '../utils/branchAuthStorage';
 import { getSavedMarksheet, getGrade } from '../utils/marksheetStorage';
 import QRCode from 'qrcode';
 import { buildVerificationUrl, getStudentVerificationMeta } from './Certificate';
@@ -40,6 +41,18 @@ export const formatMarksheetLevel = (lvl) => {
     return `Level ${romanMatch[1].toUpperCase()}`;
   }
   return str.split(/[-–:(]/)[0].trim() || 'Level 1';
+};
+
+// Single-line, title-cased address (matches the certificate's branch address style)
+const toSingleLineAddress = (addr) => {
+  if (!addr) return 'Tenkasi, Tamil Nadu';
+  return String(addr)
+    .replace(/\s+/g, ' ')
+    .replace(/,([^\s])/g, ', $1')
+    .trim()
+    .split(' ')
+    .map((w) => w.charAt(0).toUpperCase() + w.slice(1).toLowerCase())
+    .join(' ');
 };
 
 export const buildMarksheetVerificationUrl = (data = {}, forceLocal = false) => {
@@ -712,7 +725,8 @@ export default function OfficialMarksheetView({
 
   const s = student || {};
   const courseName = s.program || s.courseName || 'ABACUS SPEED ARITHMETIC';
-  const displayCourse = String(courseName).toUpperCase();
+   // Marksheet course name is capped at 26 characters
+  const displayCourse = String(courseName).toUpperCase().slice(0, 20).trim();
 
   const savedSheet = student ? getSavedMarksheet(student) : null;
 
@@ -892,11 +906,17 @@ export default function OfficialMarksheetView({
     s.institution ||
     'Tenkasi Branch';
 
-  const address =
-    s.address ||
-    s.centreAddress ||
-    s.district ||
-    'Tenkasi, Tamil Nadu';
+  // Current branch address, resolved the same way the certificate resolves it
+  const branchDetails = resolveBranchDetails(student || {
+    centreName: s.centreName,
+    centreCode: s.centreCode,
+    centreAddress: s.centreAddress,
+  }, {
+    centreName: s.centreName,
+    centreCode: s.centreCode,
+    centreAddress: s.centreAddress,
+  });
+  const address = toSingleLineAddress(branchDetails.centreAddress);
 
   // Photo source: same priority the certificate uses, so both documents show the same photo.
   // 1) photo uploaded in this session, 2) photo stored on the student record,

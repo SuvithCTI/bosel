@@ -14,21 +14,37 @@ const NAVY = '#0b2a55';
 const GOLD = '#b8892f';
 const SERIF = "'Times New Roman', Times, serif";
 const HEADER_FONT = "'Cinzel', 'Outfit', 'Plus Jakarta Sans', Georgia, 'Times New Roman', serif";
-const TABLE_HEADER_BLUE = '#d4eefa'; // light blue column header row and grade value box
+const TABLE_HEADER_BLUE = '#d4eefa';
 
 const PAGE_CENTER_X = 362;
 
 // Header blocks
-// Symmetrical arrangement: Left text spans x=126..306, Center Seal is centered at x=362 (x=317..407),
-// and Right text is centered at x=517 (spans x=427..607).
 const LEFT_HEADER_CENTER_X = 226;
-const RIGHT_HEADER_CENTER_X = 517;
+const RIGHT_HEADER_RIGHT_X = 607; // right edge of the right-hand header block (text is right-aligned)
 const RIGHT_HEADER_MAX_WIDTH = 180;
 
 // Watermark strip colours
 const STRIP_BG = NAVY;
 const STRIP_BORDER = GOLD;
 const STRIP_TEXT = '#fde68a';
+
+// ---------- Shared table geometry (single source of truth) ----------
+const TABLE_LEFT = 37;
+const TABLE_RIGHT = 687;
+const TABLE_TOP = 467;
+const TABLE_HEADER_TOP = 504;
+const TABLE_HEADER_H = 37;
+const TABLE_BODY_BOTTOM = 722; // bottom border, directly under the last subject row
+const TABLE_BOTTOM = TABLE_BODY_BOTTOM;
+const TABLE_WIDTH = TABLE_RIGHT - TABLE_LEFT; // 650
+
+// Bottom blocks snap to the table's own column lines
+const LEFT_BLOCK_X = TABLE_LEFT;        // 37
+const LEFT_BLOCK_RIGHT = 504;           // Max column line
+const RIGHT_BLOCK_X = 565;              // Assessment/Marks column line
+const RIGHT_BLOCK_RIGHT = TABLE_RIGHT;  // 687
+const LEFT_BLOCK_W = LEFT_BLOCK_RIGHT - LEFT_BLOCK_X;   // 467
+const RIGHT_BLOCK_W = RIGHT_BLOCK_RIGHT - RIGHT_BLOCK_X; // 122
 
 const DEFAULT_RIGHT_HEADING = {
   title: 'TENKASI',
@@ -59,30 +75,37 @@ const TABLE_HEADERS = [
   ['Percentage', '%'],
 ];
 
-const ROW_LINES = [541, 577, 613, 650, 686, 722];
+// Five subject rows. Row lines separate the header and the five rows,
+// and the last table line (TABLE_BODY_BOTTOM) closes the table.
+const SUBJECT_ROW_COUNT = 5;
+const ROW_LINES = [541, 577, 613, 650, 686];
+const ROW_CENTERS = [559, 595, 631, 668, 704];
 
-// Thickness for the table grid
 const TABLE_OUTER_STROKE = 4;
 const TABLE_INNER_STROKE = 2.5;
 
-// Navy band styling
 const BAND_INSET = 4;
 const BAND_INNER_STROKE = 1.2;
 
-// Remarks box geometry (on the 724 x 1024 grid)
-const REMARK_BOX = { x: 57, y: 852, w: 456, h: 48 };
-const REMARK_STAR = { cx: 85, cy: 884, r: 9 };
-const REMARK_TEXT_X = 102;
+// Remarks box geometry (left block)
+const REMARK_BOX = { x: LEFT_BLOCK_X, y: 852, w: LEFT_BLOCK_W, h: 48 };
+const REMARK_TAB = { x: 42, y: 852, w: 86, h: 18 };
+const REMARK_STAR = { cx: 65, cy: 884, r: 9 };
+const REMARK_TEXT_X = 82;
 const REMARK_TEXT_Y = 889;
+
+// Date of issue box (right block)
+const DATE_BOX = { x: RIGHT_BLOCK_X, y: 852, w: RIGHT_BLOCK_W, h: 48 };
+const DATE_TAB = { x: RIGHT_BLOCK_X + 5, y: 852, w: RIGHT_BLOCK_W - 10, h: 18 };
 
 // Border geometry
 const FRAME_OUTER = { x: 10, y: 10, w: 704, h: 1007 };
 const FRAME_GOLD = { x: 22, y: 22, w: 680, h: 980 };
 
-// Title bar spans from the table's top border down to the column header row
-const SUBJECT_BAND = { x: 37, y: 467, w: 650, h: 37 };
-const TOTALS_BAND = { x: 58, y: 766, w: 455, h: 30 };
-const GRADE_BAND = { x: 541, y: 763, w: 124, h: 35 };
+// Title bars
+const SUBJECT_BAND = { x: TABLE_LEFT, y: TABLE_TOP, w: TABLE_WIDTH, h: 37 };
+const TOTALS_BAND = { x: LEFT_BLOCK_X, y: 766, w: LEFT_BLOCK_W, h: 30 };
+const GRADE_BAND = { x: RIGHT_BLOCK_X, y: 763, w: RIGHT_BLOCK_W, h: 35 };
 
 // Measures real text width in the browser so the fit is accurate
 let measureCtx = null;
@@ -94,16 +117,6 @@ const measureAt100px = (text) => {
   return measureCtx.measureText(str).width;
 };
 
-// Returns the largest font size up to maxSize that fits maxWidth.
-// emSpacing approximates the letter-spacing added per character, in px per px of font size.
-const fitHeaderSize = (text, maxSize, maxWidth = RIGHT_HEADER_MAX_WIDTH, emSpacing = 0.01) => {
-  const str = String(text || '');
-  const widthPerPx = measureAt100px(str) / 100 + str.length * emSpacing;
-  if (widthPerPx <= 0) return maxSize;
-  return Math.round(Math.min(maxSize, maxWidth / widthPerPx) * 10) / 10;
-};
-
-// Sizing specifically for right header to match BSEL details on left and fit evenly
 const fitRightTitleSize = (text) => {
   const str = String(text || '').trim();
   if (!str) return 25;
@@ -128,15 +141,12 @@ const fitRightMottoSize = (text) => {
   return Math.max(5.5, Math.round((RIGHT_HEADER_MAX_WIDTH / (measureAt100px(str) / 100 + str.length * 0.0035)) * 10) / 10);
 };
 
-// Calculates appropriate font size and bounding width for student detail values
-// to prevent any overlap with the QR code box (which begins at x=428).
+// Calculates font size and bounding width for student detail values
+// to prevent overlap with the QR code box (which begins at x=428).
 const getValMetrics = (val, rowIndex) => {
   if (!val) return { fontSize: 15, textLength: undefined, lengthAdjust: undefined };
   const str = String(val).trim();
   const len = str.length;
-  // Rows 2..6 (Student Name, Parent, DOB, Course, Level) are adjacent to the QR code box (x=428).
-  // Available width from x=215 to x=428 is 213px. Safe max width with clean margin is 206px.
-  // Rows 0,1,7,8,9 have more horizontal room, up to 340px before right boundaries.
   const isNextToQr = rowIndex >= 2 && rowIndex <= 6;
   const maxW = isNextToQr ? 206 : 340;
 
@@ -149,7 +159,6 @@ const getValMetrics = (val, rowIndex) => {
     fontSize = isNextToQr ? 14 : 15;
   }
 
-  // Check if text would exceed maxW at this font size in Times New Roman Bold
   const approxWidth = len * (fontSize * 0.58);
   const needsFit = isNextToQr ? (approxWidth > maxW || len > 22) : (approxWidth > maxW);
 
@@ -163,18 +172,6 @@ const getValMetrics = (val, rowIndex) => {
 // Gold diamond on the gold rule at a corner
 const CornerDiamond = ({ x, y }) => {
   const d = 7;
-  return (
-    <polygon
-      points={`${x},${y - d} ${x + d},${y} ${x},${y + d} ${x - d},${y}`}
-      fill={GOLD}
-      stroke="none"
-    />
-  );
-};
-
-// Edge diamond placeholder (size 0 keeps it invisible, as in the reference)
-const EdgeDiamond = ({ x, y }) => {
-  const d = 0;
   return (
     <polygon
       points={`${x},${y - d} ${x + d},${y} ${x},${y + d} ${x - d},${y}`}
@@ -262,9 +259,7 @@ export default function MarksheetTemplate({
   const goldRight = FRAME_GOLD.x + FRAME_GOLD.w;
   const goldTop = FRAME_GOLD.y;
   const goldBottom = FRAME_GOLD.y + FRAME_GOLD.h;
-  const goldMidY = FRAME_GOLD.y + FRAME_GOLD.h / 2;
 
-  // Fall back to the defaults for any empty or missing value
   const heading = {
     title: rightHeading?.title || DEFAULT_RIGHT_HEADING.title,
     subtitle: rightHeading?.subtitle || DEFAULT_RIGHT_HEADING.subtitle,
@@ -311,6 +306,12 @@ export default function MarksheetTemplate({
       ]
     : null;
 
+  // Totals row: three equal cells across the left block
+  const totalsCellW = LEFT_BLOCK_W / 3;
+  const totalsCenters = [0, 1, 2].map((i) => LEFT_BLOCK_X + totalsCellW * i + totalsCellW / 2);
+  const totalsDividers = [1, 2].map((i) => LEFT_BLOCK_X + totalsCellW * i);
+  const totalsMidY = TOTALS_BAND.y + TOTALS_BAND.h / 2;
+
   return (
     <svg
       id="printable-marksheet-svg"
@@ -344,7 +345,7 @@ export default function MarksheetTemplate({
         </mask>
       </defs>
 
-      {/* ---------- Border: thick navy outer frame and gold rule ---------- */}
+      {/* ---------- Border ---------- */}
       <rect
         x={FRAME_OUTER.x}
         y={FRAME_OUTER.y}
@@ -404,12 +405,7 @@ export default function MarksheetTemplate({
       <CornerDiamond x={goldLeft} y={goldBottom} />
       <CornerDiamond x={goldRight} y={goldBottom} />
 
-      {/* Edge diamonds at the middle of the left and right gold rule */}
-      <EdgeDiamond x={goldLeft} y={goldMidY} />
-      <EdgeDiamond x={goldRight} y={goldMidY} />
-
       {/* ---------- Header ---------- */}
-      {/* Left: B★SEL crest */}
       <image
         href={bselLogo}
         xlinkHref={bselLogo}
@@ -420,7 +416,6 @@ export default function MarksheetTemplate({
         preserveAspectRatio="xMidYMid meet"
       />
 
-      {/* Left block: three-line wordmark, evenly sized and spaced to match Right block */}
       <text
         x="126"
         y="62"
@@ -458,7 +453,6 @@ export default function MarksheetTemplate({
         BOARD OF SKILLS AND EDUCATIONAL LEARNING
       </text>
 
-      {/* Centre: government / institutional seal, perfectly centered at PAGE_CENTER_X (362) */}
       <image
         href={centerSeal}
         xlinkHref={centerSeal}
@@ -469,11 +463,11 @@ export default function MarksheetTemplate({
         preserveAspectRatio="xMidYMid meet"
       />
 
-      {/* Right block: institution heading, evenly sized and aligned with left BSEL block */}
+      {/* Right block: right-aligned institution heading */}
       <text
-        x={RIGHT_HEADER_CENTER_X}
+        x={RIGHT_HEADER_RIGHT_X}
         y="62"
-        textAnchor="middle"
+        textAnchor="end"
         fontFamily={HEADER_FONT}
         fontWeight="900"
         fontSize={fitRightTitleSize(heading.title)}
@@ -483,9 +477,9 @@ export default function MarksheetTemplate({
         {String(heading.title || '').toUpperCase()}
       </text>
       <text
-        x={RIGHT_HEADER_CENTER_X}
+        x={RIGHT_HEADER_RIGHT_X}
         y="82"
-        textAnchor="middle"
+        textAnchor="end"
         fontFamily={HEADER_FONT}
         fontWeight="800"
         fontSize={fitRightSubtitleSize(heading.subtitle)}
@@ -494,11 +488,10 @@ export default function MarksheetTemplate({
       >
         {String(heading.subtitle || '').toUpperCase()}
       </text>
-      {/* Right block tagline: same fixed size and spacing as the left block's third line */}
       <text
-        x={RIGHT_HEADER_CENTER_X}
+        x={RIGHT_HEADER_RIGHT_X}
         y="100"
-        textAnchor="middle"
+        textAnchor="end"
         fontFamily={HEADER_FONT}
         fontWeight="700"
         fontSize={fitRightMottoSize(heading.tagline)}
@@ -508,7 +501,6 @@ export default function MarksheetTemplate({
         {String(heading.tagline || '').toUpperCase()}
       </text>
 
-      {/* School logo */}
       {schoolLogo && (
         <image
           href={schoolLogo}
@@ -531,11 +523,10 @@ export default function MarksheetTemplate({
         stroke={STRIP_BORDER}
         strokeWidth="1"
       />
-            {/* Thin repeating watermark strip: whole words only, centred on the strip */}
       {(() => {
-        const count = 16;      // number of full words across the strip
-        const spacing = 42;    // distance between word centres
-        const centerX = 362;   // centre of the 724-wide page
+        const count = 16;
+        const spacing = 42;
+        const centerX = 362;
 
         return Array.from({ length: count }, (_, i) => (
           <text
@@ -554,7 +545,7 @@ export default function MarksheetTemplate({
         ));
       })()}
 
-      {/* ---------- Section: Student & Course Details ---------- */}
+      {/* ---------- Student & Course Details ---------- */}
       <SectionTitle x={197} y={142} w={331} h={22} fill={GOLD} text="STUDENT & COURSE DETAILS" />
 
       {LABELS.map((label, i) => {
@@ -593,7 +584,7 @@ export default function MarksheetTemplate({
         );
       })}
 
-      {/* QR Code frame (just left to the photo) */}
+      {/* QR Code frame */}
       <rect x="428" y="228" width="113" height="130" fill="#ffffff" stroke={GOLD} strokeWidth="3" />
       <rect x="433" y="233" width="103" height="120" fill="#ffffff" stroke={NAVY} strokeWidth="2" />
       {qrCodeDataUrl ? (
@@ -620,7 +611,7 @@ export default function MarksheetTemplate({
         SCAN TO VERIFY
       </text>
 
-      {/* Photo frame (photo overlay sits inside this) */}
+      {/* Photo frame */}
       <rect x="551" y="228" width="113" height="130" fill="#ffffff" stroke={GOLD} strokeWidth="3" />
       <rect x="556" y="233" width="103" height="120" fill="#ffffff" stroke={NAVY} strokeWidth="2" />
       {photoUrl ? (
@@ -649,14 +640,17 @@ export default function MarksheetTemplate({
           <text x="642" y="167" textAnchor="middle" fontFamily={SERIF} fontWeight="900" fontSize="16" fill={NAVY}>{paperType}</text>
         </g>
       )}
-      {/* ---------- Heading above the subjects table ---------- */}
-      <SectionTitle x={197} y={440} w={331} h={22} fill={GOLD} text="GRADE CARD & RESULT" />
+
+      {/* ---------- Grade Card heading ---------- */}
+      <SectionTitle x={197} y={440} w={331} h={22} fill={NAVY} text="GRADE CARD & RESULT" />
+
       {/* ---------- Subjects & Marks table ---------- */}
+      {/* Transparent body: the background watermark shows through the grid */}
       <rect
-        x="37"
-        y="467"
-        width="650"
-        height="283"
+        x={TABLE_LEFT}
+        y={TABLE_TOP}
+        width={TABLE_WIDTH}
+        height={TABLE_BOTTOM - TABLE_TOP}
         fill="none"
         stroke={NAVY}
         strokeWidth={TABLE_OUTER_STROKE}
@@ -677,25 +671,23 @@ export default function MarksheetTemplate({
         SUBJECTS &amp; MARKS OBTAINED
       </text>
 
-      {/* Column header row (light blue background) */}
+      {/* Column header row */}
       <rect
-        x="40"
-        y="504"
-        width="644"
-        height="37"
+        x={TABLE_LEFT}
+        y={TABLE_HEADER_TOP}
+        width={TABLE_WIDTH}
+        height={TABLE_HEADER_H}
         fill={TABLE_HEADER_BLUE}
         stroke={NAVY}
         strokeWidth={TABLE_INNER_STROKE}
       />
       {TABLE_HEADERS.map((lines, i) => {
         const cx = colCenters[i];
-        const startY = 519;
-
         return (
           <text
             key={lines.join(' ')}
             x={cx}
-            y={startY}
+            y={519}
             textAnchor="middle"
             fontFamily="Arial, sans-serif"
             fontWeight="bold"
@@ -711,95 +703,103 @@ export default function MarksheetTemplate({
         );
       })}
 
-      {/* Vertical column dividers */}
+      {/* Vertical column dividers (inner columns only) */}
       {TABLE_COLS.slice(1, -1).map((x) => (
         <line
           key={`v${x}`}
           x1={x}
-          y1="504"
+          y1={TABLE_HEADER_TOP}
           x2={x}
-          y2="722"
+          y2={TABLE_BODY_BOTTOM}
           stroke={NAVY}
           strokeWidth={TABLE_INNER_STROKE}
         />
       ))}
 
-      {/* Horizontal row lines */}
+      {/* Horizontal row lines: full table width so they meet the outer frame */}
       {ROW_LINES.map((y) => (
         <line
           key={`h${y}`}
-          x1="40"
+          x1={TABLE_LEFT}
           y1={y}
-          x2="684"
+          x2={TABLE_RIGHT}
           y2={y}
           stroke={NAVY}
           strokeWidth={TABLE_INNER_STROKE}
         />
       ))}
 
-      {/* Row numbers 1–5 */}
-      {[559, 595, 631, 668, 704].map((cy, i) => (
-        <text key={`n${i}`} x="62" y={cy + 4} textAnchor="middle" fontFamily={SERIF} fontSize="12" fill={NAVY}>
+      {/* Row numbers 1–5, centred in the S.No column */}
+      {ROW_CENTERS.map((cy, i) => (
+        <text
+          key={`n${i}`}
+          x={colCenters[0]}
+          y={cy + 4}
+          textAnchor="middle"
+          fontFamily={SERIF}
+          fontSize="12"
+          fill={NAVY}
+        >
           {i + 1}
         </text>
       ))}
 
-      {showMarks && subjects && subjects.slice(0, 5).map((sub, i) => {
-        const cy = [559, 595, 631, 668, 704][i];
+      {showMarks && subjects && subjects.slice(0, SUBJECT_ROW_COUNT).map((sub, i) => {
+        const cy = ROW_CENTERS[i];
         const isEntered = isMarksEntered && sub.hasEnteredMarks !== false && sub.marks !== null && sub.marks !== undefined;
         const asm = isEntered && sub.assessment !== null && sub.assessment !== undefined ? Math.round(Number(sub.assessment)) : '-';
         const exam = isEntered && sub.exam !== null && sub.exam !== undefined ? Math.round(Number(sub.exam)) : '-';
         const total = isEntered && sub.marks !== null && sub.marks !== undefined ? `${Math.round(Number(sub.marks))}%` : '-';
         return (
           <g key={sub.id || i} fontFamily={SERIF} fontWeight="bold" fill={NAVY}>
-            <text x="94" y={cy + 4} fontSize="12" fill={NAVY}>
+            <text x={colCenters[1] - 80} y={cy + 4} fontSize="12" fill={NAVY}>
               {sub.name}
             </text>
-            <text x="473.5" y={cy + 4} textAnchor="middle" fontSize="12" fill={NAVY}>
+            <text x={colCenters[2]} y={cy + 4} textAnchor="middle" fontSize="12" fill={NAVY}>
               60
             </text>
-            <text x="534.5" y={cy + 4} textAnchor="middle" fontSize="12" fill={NAVY}>
+            <text x={colCenters[3]} y={cy + 4} textAnchor="middle" fontSize="12" fill={NAVY}>
               {asm}
             </text>
-            <text x="595.5" y={cy + 4} textAnchor="middle" fontSize="12.5" fontWeight="900" fill={NAVY}>
+            <text x={colCenters[4]} y={cy + 4} textAnchor="middle" fontSize="12.5" fontWeight="900" fill={NAVY}>
               {exam}
             </text>
-            <text x="656.5" y={cy + 4} textAnchor="middle" fontSize="12" fill={NAVY}>
+            <text x={colCenters[5]} y={cy + 4} textAnchor="middle" fontSize="12" fill={NAVY}>
               {total}
             </text>
           </g>
         );
       })}
 
-      <line x1="37" y1="722" x2="687" y2="722" stroke={NAVY} strokeWidth={TABLE_OUTER_STROKE} />
-      <text x="45" y="740" fontFamily="Arial, sans-serif" fontWeight="bold" fontSize="10.5" fill={NAVY}>
-        Grade Details:
-      </text>
+      {/* Table bottom border */}
+      <line x1={TABLE_LEFT} y1={TABLE_BODY_BOTTOM} x2={TABLE_RIGHT} y2={TABLE_BODY_BOTTOM} stroke={NAVY} strokeWidth={TABLE_OUTER_STROKE} />
 
       {/* ---------- Totals / Grade ---------- */}
-      <rect x="58" y="766" width="455" height="72" fill="none" stroke={NAVY} strokeWidth="2" />
+      <rect x={LEFT_BLOCK_X} y="766" width={LEFT_BLOCK_W} height="72" fill="none" stroke={NAVY} strokeWidth="2" />
       <NavyBand {...TOTALS_BAND} />
-      <line x1="58" y1="796" x2="513" y2="796" stroke={NAVY} strokeWidth="1.5" />
-      <line x1="210" y1="796" x2="210" y2="838" stroke={NAVY} strokeWidth="1.2" />
-      <line x1="362" y1="796" x2="362" y2="838" stroke={NAVY} strokeWidth="1.2" />
+      <line x1={LEFT_BLOCK_X} y1="796" x2={LEFT_BLOCK_RIGHT} y2="796" stroke={NAVY} strokeWidth="1.5" />
+      {totalsDividers.map((x) => (
+        <line key={`td${x}`} x1={x} y1="796" x2={x} y2="838" stroke={NAVY} strokeWidth="1.2" />
+      ))}
       <g fontFamily="Arial, sans-serif" fontSize="15" letterSpacing="0.5" fill="#ffffff" textAnchor="middle" dominantBaseline="central">
-        <text x="134" y={TOTALS_BAND.y + TOTALS_BAND.h / 2}>Total Marks</text>
-        <text x="286" y={TOTALS_BAND.y + TOTALS_BAND.h / 2}>Marks Obtained</text>
-        <text x="437" y={TOTALS_BAND.y + TOTALS_BAND.h / 2}>Percentage</text>
+        <text x={totalsCenters[0]} y={totalsMidY}>Total Marks</text>
+        <text x={totalsCenters[1]} y={totalsMidY}>Marks Obtained</text>
+        <text x={totalsCenters[2]} y={totalsMidY}>Percentage</text>
       </g>
 
       {showMarks && summary && (
         <g fontFamily={SERIF} fontWeight="900" fill={NAVY} textAnchor="middle" dominantBaseline="central">
-          <text x="134" y="817" fontSize="15">{summary.totalMax || 500}</text>
-          <text x="286" y="817" fontSize="15">{isMarksEntered && summary.totalObtained !== null && summary.totalObtained !== undefined && summary.totalObtained !== '-' ? summary.totalObtained : '-'}</text>
-          <text x="437" y="817" fontSize="15">{isMarksEntered && summary.percentage && summary.percentage !== '-' ? `${summary.percentage}%` : '-'}</text>
+          <text x={totalsCenters[0]} y="817" fontSize="15">{summary.totalMax || 500}</text>
+          <text x={totalsCenters[1]} y="817" fontSize="15">{isMarksEntered && summary.totalObtained !== null && summary.totalObtained !== undefined && summary.totalObtained !== '-' ? summary.totalObtained : '-'}</text>
+          <text x={totalsCenters[2]} y="817" fontSize="15">{isMarksEntered && summary.percentage && summary.percentage !== '-' ? `${summary.percentage}%` : '-'}</text>
         </g>
       )}
 
-      <rect x="541" y="763" width="124" height="75" fill="none" stroke={NAVY} strokeWidth="2" />
+      {/* Grade box, aligned to the table's right edge */}
+      <rect x={RIGHT_BLOCK_X} y="763" width={RIGHT_BLOCK_W} height="75" fill="none" stroke={NAVY} strokeWidth="2" />
       <NavyBand {...GRADE_BAND} />
-      <rect x="543" y="798" width="120" height="38" fill={TABLE_HEADER_BLUE} />
-      <line x1="541" y1="798" x2="665" y2="798" stroke={NAVY} strokeWidth="1.5" />
+      <rect x={RIGHT_BLOCK_X + 2} y="798" width={RIGHT_BLOCK_W - 4} height="38" fill={TABLE_HEADER_BLUE} />
+      <line x1={RIGHT_BLOCK_X} y1="798" x2={RIGHT_BLOCK_RIGHT} y2="798" stroke={NAVY} strokeWidth="1.5" />
       <text
         x={GRADE_BAND.x + GRADE_BAND.w / 2}
         y={GRADE_BAND.y + GRADE_BAND.h / 2}
@@ -815,7 +815,7 @@ export default function MarksheetTemplate({
 
       {showMarks && summary && (
         <text
-          x="603"
+          x={RIGHT_BLOCK_X + RIGHT_BLOCK_W / 2}
           y="817"
           dominantBaseline="central"
           textAnchor="middle"
@@ -838,8 +838,16 @@ export default function MarksheetTemplate({
         stroke={NAVY}
         strokeWidth="2"
       />
-      <rect x="62" y="852" width="86" height="18" fill={NAVY} />
-      <text x="105" y="865" textAnchor="middle" fontFamily="Arial, sans-serif" fontWeight="bold" fontSize="12" fill="#ffffff">
+      <rect x={REMARK_TAB.x} y={REMARK_TAB.y} width={REMARK_TAB.w} height={REMARK_TAB.h} fill={NAVY} />
+      <text
+        x={REMARK_TAB.x + REMARK_TAB.w / 2}
+        y={REMARK_TAB.y + 13}
+        textAnchor="middle"
+        fontFamily="Arial, sans-serif"
+        fontWeight="bold"
+        fontSize="12"
+        fill="#ffffff"
+      >
         Remarks
       </text>
       <Star cx={REMARK_STAR.cx} cy={REMARK_STAR.cy} r={REMARK_STAR.r} />
@@ -859,16 +867,32 @@ export default function MarksheetTemplate({
         </text>
       )}
 
-      <rect x="541" y="852" width="124" height="48" fill="none" stroke={NAVY} strokeWidth="2" />
-      <rect x="546" y="852" width="108" height="18" fill={NAVY} />
-      <text x="600" y="865" textAnchor="middle" fontFamily="Arial, sans-serif" fontWeight="bold" fontSize="12" fill="#ffffff">
+      <rect
+        x={DATE_BOX.x}
+        y={DATE_BOX.y}
+        width={DATE_BOX.w}
+        height={DATE_BOX.h}
+        fill="none"
+        stroke={NAVY}
+        strokeWidth="2"
+      />
+      <rect x={DATE_TAB.x} y={DATE_TAB.y} width={DATE_TAB.w} height={DATE_TAB.h} fill={NAVY} />
+      <text
+        x={DATE_BOX.x + DATE_BOX.w / 2}
+        y={DATE_TAB.y + 13}
+        textAnchor="middle"
+        fontFamily="Arial, sans-serif"
+        fontWeight="bold"
+        fontSize="12"
+        fill="#ffffff"
+      >
         Date of Issue
       </text>
 
       {showMarks && issueDate && (
         <text
-          x="600"
-          y="884"
+          x={DATE_BOX.x + DATE_BOX.w / 2}
+          y="889"
           textAnchor="middle"
           fontFamily={SERIF}
           fontSize="13"
@@ -880,9 +904,7 @@ export default function MarksheetTemplate({
       )}
 
       {/* ---------- Footer ---------- */}
-      {/* Footer headings (centred over their logo groups, clear of the Remarks box) */}
-      
-      {/* Footer row 1: three logos, bottom-aligned on y = 966 */}
+      {/* Footer row 1: three logos centred on the page axis (x=362) */}
       <image
         href={msmeLogo}
         xlinkHref={msmeLogo}
@@ -911,21 +933,18 @@ export default function MarksheetTemplate({
         preserveAspectRatio="xMidYMid meet"
       />
 
-      {/* Footer row 2: MSME text */}
-      <text x="362" y="975" textAnchor="middle" fontFamily="Arial, sans-serif" fontWeight="bold" fontSize="9" fill={NAVY}>
+      <text x={PAGE_CENTER_X} y="975" textAnchor="middle" fontFamily="Arial, sans-serif" fontWeight="bold" fontSize="9" fill={NAVY}>
         REGISTERED UNDER MINISTRY OF MSME, GOVT. OF INDIA
       </text>
 
-      {/* Footer row 3: one gold star */}
-      <Star cx="362" cy="983" r="3.5" />
+      <Star cx={PAGE_CENTER_X} cy="983" r="3.5" />
 
-      {/* Footer row 4: Tamil Nadu text */}
-      <text x="362" y="994" textAnchor="middle" fontFamily="Arial, sans-serif" fontWeight="bold" fontSize="9" fill={NAVY}>
+      <text x={PAGE_CENTER_X} y="994" textAnchor="middle" fontFamily="Arial, sans-serif" fontWeight="bold" fontSize="9" fill={NAVY}>
         REGISTERED UNDER GOVT. OF TAMIL NADU (REGD. TRUST)
       </text>
 
-      {/* Principal / signature area */}
-      <text x="60" y="989" fontFamily={SERIF} fontWeight="bold" fontSize="12" fill={NAVY}>
+      {/* Principal / signature area, aligned to the table's left edge */}
+      <text x={TABLE_LEFT + 10} y="989" fontFamily={SERIF} fontWeight="bold" fontSize="12" fill={NAVY}>
         Center Director / Principal
       </text>
 
@@ -933,7 +952,7 @@ export default function MarksheetTemplate({
         <image
           href={directorSign}
           xlinkHref={directorSign}
-          x="55"
+          x={TABLE_LEFT}
           y="930"
           width="120"
           height="55"
@@ -941,17 +960,26 @@ export default function MarksheetTemplate({
         />
       )}
 
-      {/* Authorized signature image: wider, centred over the label */}
+      {/* Authorized signature, centred under the Date of Issue box */}
       <image
         href={signImage}
         xlinkHref={signImage}
-        x="495"
+        x={DATE_BOX.x + DATE_BOX.w / 2 - 115}
         y="880"
         width="230"
         height="130"
         preserveAspectRatio="xMidYMid meet"
       />
-      <text x="618" y="989" textAnchor="middle" fontFamily={SERIF} fontStyle="italic" fontWeight="bold" fontSize="12" fill={NAVY}>
+      <text
+        x={DATE_BOX.x + DATE_BOX.w / 2}
+        y="989"
+        textAnchor="middle"
+        fontFamily={SERIF}
+        fontStyle="italic"
+        fontWeight="bold"
+        fontSize="12"
+        fill={NAVY}
+      >
         Authorized Signature
       </text>
     </svg>
