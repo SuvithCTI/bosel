@@ -311,11 +311,11 @@ export default function Navbar({ activePage, setActivePage, sessionUser }) {
             <div className="pt-2 border-t border-white/10 flex items-center justify-between text-xs text-slate-300">
               <span className="text-[11px] text-slate-400">Need help? Call Secretariat:</span>
               <a
-                href="tel:+919876543210"
+                href="tel:9655913191"
                 className="inline-flex items-center gap-1.5 font-bold text-amber-300 hover:underline"
               >
                 <Phone className="w-3.5 h-3.5 text-amber-400" />
-                <span>+91 9876543210</span>
+                <span>+91 9655319131</span>
               </a>
             </div>
           </div>
