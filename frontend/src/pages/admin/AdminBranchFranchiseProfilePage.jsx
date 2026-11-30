@@ -46,7 +46,7 @@ export default function AdminBranchFranchiseProfilePage({
 
   const [headerName, setHeaderName] = useState(initialName.slice(0, 16));
   const [headerSubtitle, setHeaderSubtitle] = useState(initialSubtitle.slice(0, 22));
-  const [headerMotto, setHeaderMotto] = useState(initialMotto.slice(0, 30));
+  const [headerMotto, setHeaderMotto] = useState(initialMotto.slice(0, 45));
   const [headerLogo, setHeaderLogo] = useState(initialLogo);
   const [directorSign, setDirectorSign] = useState(initialSign);
   const [isSaved, setIsSaved] = useState(false);
@@ -313,15 +313,15 @@ export default function AdminBranchFranchiseProfilePage({
                 </div>
               </label>
 
-              {/* Line 3: Motto / Tagline (Max 30) */}
+              {/* Line 3: Motto / Tagline (Max 45) */}
               <label className="flex flex-col gap-1.5">
                 <span className="text-[11px] font-semibold text-slate-300">
-                  Line 3: Motto / Tagline <span className="text-amber-400 font-bold">(Max 30)</span>
+                  Line 3: Motto / Tagline <span className="text-amber-400 font-bold">(Max 45)</span>
                 </span>
                 <input
                   type="text"
                   value={headerMotto}
-                  maxLength={30}
+                  maxLength={45}
                   onChange={(e) => {
                     setHeaderMotto(e.target.value.toUpperCase());
                     setIsSaved(false);
@@ -331,8 +331,8 @@ export default function AdminBranchFranchiseProfilePage({
                 />
                 <div className="flex justify-between items-center text-[10px] text-slate-500 px-0.5">
                   <span>Motto printed under franchise header</span>
-                  <span className={headerMotto.length >= 30 ? 'text-amber-400 font-bold' : ''}>
-                    {headerMotto.length}/30
+                  <span className={headerMotto.length >= 45 ? 'text-amber-400 font-bold' : ''}>
+                    {headerMotto.length}/45
                   </span>
                 </div>
               </label>

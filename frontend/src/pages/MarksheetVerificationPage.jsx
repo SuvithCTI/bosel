@@ -366,7 +366,7 @@ export default function MarksheetVerificationPage({ setActivePage }) {
     }
   }, [currentStudent]);
 
-  const studentName = (currentStudent.studentName || 'Candidate Name').toUpperCase();
+  const studentName = currentStudent.studentName || 'Candidate Name';
   const registrationNo = (currentStudent.registrationNo || 'PS26-001').toUpperCase();
   const certificateNo = (currentStudent.certificateNo || 'BSEL/PS/L1/0001').toUpperCase();
   const parentName = resolveParentName(studentName, registrationNo, currentStudent.parentName);

@@ -4,7 +4,7 @@ import { X, Award, ExternalLink } from 'lucide-react';
 import Certificate, { buildVerificationUrl, getStudentVerificationMeta } from './Certificate';
 import { getCoursePrefix, getActiveSession } from '../utils/authStorage';
 import { resolveBranchDetails } from '../utils/branchAuthStorage';
-import { resolveStudentGrade } from '../utils/studentDataHelpers';
+import { resolveStudentGrade, getStudentPhotoUrl, SAMPLE_STUDENT_PHOTOS } from '../utils/studentDataHelpers';
 
 export default function CertificateModal({
   isOpen = true,
@@ -20,6 +20,9 @@ export default function CertificateModal({
   const effectiveShowControls = showControls !== false && !isRestrictedRole;
   const [studentName, setStudentName] = useState(() => {
     if (data.studentName) return data.studentName;
+    if (data.name) return data.name;
+    if (data.student?.studentName) return data.student.studentName;
+    if (data.student?.name) return data.student.name;
 
     if (typeof window !== 'undefined') {
       try {
@@ -28,6 +31,7 @@ export default function CertificateModal({
         if (saved) {
           const parsed = JSON.parse(saved);
           if (parsed.studentName) return parsed.studentName;
+          if (parsed.name) return parsed.name;
         }
       } catch {
         // Ignore invalid localStorage data.
@@ -106,17 +110,24 @@ export default function CertificateModal({
     data.issueDate || '05-10-2026'
   );
 
-  const [studentPhoto, setStudentPhoto] = useState(
-    data.studentPhoto ||
-    data.photoUrl ||
-    data.photo_url ||
-    data.photo ||
-    data.student?.studentPhoto ||
-    data.student?.photoUrl ||
-    data.student?.photo_url ||
-    data.student?.photo ||
-    null
-  );
+  const resolveInitialPhoto = (d = {}) => {
+    const raw =
+      d.studentPhoto ||
+      d.photoUrl ||
+      d.photo_url ||
+      d.photo ||
+      d.student?.studentPhoto ||
+      d.student?.photoUrl ||
+      d.student?.photo_url ||
+      d.student?.photo ||
+      null;
+    if (raw && !SAMPLE_STUDENT_PHOTOS.includes(raw)) return raw;
+    const resolved = getStudentPhotoUrl(d?.student || d);
+    if (resolved && !SAMPLE_STUDENT_PHOTOS.includes(resolved)) return resolved;
+    return raw || resolved || null;
+  };
+
+  const [studentPhoto, setStudentPhoto] = useState(() => resolveInitialPhoto(data));
 
   const [certificateType, setCertificateType] = useState(
     data.certificateType || 'COMPLETION'
@@ -125,7 +136,8 @@ export default function CertificateModal({
   // Sync state whenever data prop changes
   useEffect(() => {
     const d = certData || initialData || {};
-    if (d.studentName) setStudentName(d.studentName);
+    const n = d.studentName || d.name || d.student?.studentName || d.student?.name;
+    if (n) setStudentName(n);
     if (d.courseName) setCourseName(d.courseName);
     if (d.level) setLevel(d.level);
     const resolvedG = resolveStudentGrade(d?.student || d, d?.grade);
@@ -133,16 +145,8 @@ export default function CertificateModal({
     if (d.registrationNo) setRegistrationNo(d.registrationNo);
     if (d.centreName) setCentreName(d.centreName);
     if (d.issueDate) setIssueDate(d.issueDate);
-    const incomingPhoto =
-      d.studentPhoto ||
-      d.photoUrl ||
-      d.photo_url ||
-      d.photo ||
-      d.student?.studentPhoto ||
-      d.student?.photoUrl ||
-      d.student?.photo_url ||
-      d.student?.photo;
-    if (incomingPhoto !== undefined) setStudentPhoto(incomingPhoto);
+    const incomingPhoto = resolveInitialPhoto(d);
+    if (incomingPhoto) setStudentPhoto(incomingPhoto);
     if (d.certificateType) setCertificateType(d.certificateType);
   }, [certData, initialData]);
 
@@ -211,7 +215,7 @@ export default function CertificateModal({
                   <>
                     {' '}
                     | Candidate:{' '}
-                    <span className="font-semibold capitalize text-amber-300">
+                    <span className="font-semibold text-amber-300">
                       {studentName}
                     </span>
                   </>

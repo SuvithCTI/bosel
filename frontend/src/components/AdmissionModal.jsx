@@ -868,6 +868,31 @@ export default function AdmissionModal({
     startCamera(nextMode);
   };
 
+  const cacheAdmissionPhoto = (photo, name = '', phone = '', regNo = '') => {
+    if (!photo || typeof window === 'undefined') return;
+    try {
+      if (!window.__bsel_photo_cache) window.__bsel_photo_cache = new Map();
+      const sName = String(name || formData?.studentName || '').toLowerCase().trim();
+      const pDigits = String(phone || formData?.phone || '').replace(/\D/g, '');
+      const rDigits = String(regNo || '').trim();
+      if (sName) {
+        window.__bsel_photo_cache.set(sName, photo);
+        try { localStorage.setItem(`bsel_photo_${sName}`, photo); } catch {}
+      }
+      if (pDigits) {
+        window.__bsel_photo_cache.set(pDigits, photo);
+        try { localStorage.setItem(`bsel_photo_${pDigits}`, photo); } catch {}
+      }
+      if (rDigits) {
+        window.__bsel_photo_cache.set(rDigits, photo);
+        try {
+          localStorage.setItem(`bsel_photo_${rDigits}`, photo);
+          localStorage.setItem(`bsel_photo_${rDigits.replace(/[^a-zA-Z0-9]/g, '')}`, photo);
+        } catch {}
+      }
+    } catch {}
+  };
+
   const handleCapturePhoto = () => {
     if (!videoRef.current) return;
     try {
@@ -905,6 +930,7 @@ export default function AdmissionModal({
         studentPhoto: dataUrl,
         photoPreview: dataUrl
       }));
+      cacheAdmissionPhoto(dataUrl);
       setPhotoError(false);
       stopCameraStream();
       setIsCameraOpen(false);
@@ -1064,6 +1090,7 @@ export default function AdmissionModal({
           studentPhoto: finalPhoto,
           photoPreview: finalPhoto
         }));
+        cacheAdmissionPhoto(finalPhoto);
         setPhotoError(false);
         setIsPhotoEditorOpen(false);
       } catch (err) {
@@ -1074,6 +1101,7 @@ export default function AdmissionModal({
           studentPhoto: fallback,
           photoPreview: fallback
         }));
+        if (fallback) cacheAdmissionPhoto(fallback);
         setPhotoError(false);
         setIsPhotoEditorOpen(false);
       }
@@ -1085,6 +1113,7 @@ export default function AdmissionModal({
         studentPhoto: fallback,
         photoPreview: fallback
       }));
+      if (fallback) cacheAdmissionPhoto(fallback);
       setPhotoError(false);
       setIsPhotoEditorOpen(false);
     };
@@ -1101,11 +1130,13 @@ export default function AdmissionModal({
       }
       const reader = new FileReader();
       reader.onloadend = () => {
+        const photoResult = reader.result;
         setFormData(prev => ({
           ...prev,
-          studentPhoto: reader.result,
-          photoPreview: reader.result
+          studentPhoto: photoResult,
+          photoPreview: photoResult
         }));
+        cacheAdmissionPhoto(photoResult);
         setPhotoError(false);
       };
       reader.readAsDataURL(file);
@@ -1463,6 +1494,12 @@ export default function AdmissionModal({
           program: formData.courseName
         });
         setCreatedAccount(account);
+        cacheAdmissionPhoto(
+          formData.studentPhoto,
+          account?.studentName || formData.studentName,
+          account?.phone || formData.phone,
+          account?.registerNumber || account?.registrationNo || account?.userId
+        );
         setShowPassword(true);
         setSubmitted(true);
         if (onSuccess) {
@@ -1512,6 +1549,12 @@ export default function AdmissionModal({
         program: formData.courseName
       });
       setCreatedAccount(account);
+      cacheAdmissionPhoto(
+        formData.studentPhoto,
+        account?.studentName || formData.studentName,
+        account?.phone || formData.phone,
+        account?.registerNumber || account?.registrationNo || account?.userId
+      );
       setShowPassword(true);
       setSubmitted(true);
       if (onSuccess) {

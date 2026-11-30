@@ -429,7 +429,7 @@ export default function CertificateVerificationPage({ setActivePage }) {
     }
   }, [currentStudent]);
 
-  const studentName = (currentStudent.studentName || 'Candidate Name').toUpperCase();
+  const studentName = currentStudent.studentName || 'Candidate Name';
   const registrationNo = (currentStudent.registrationNo || currentStudent.certificateNo || 'BSEL-2026-8942').toUpperCase();
   const parentName = resolveParentName(studentName, registrationNo, currentStudent.parentName);
   const displayCourse = currentStudent.courseName || 'Advanced Abacus & Mental Arithmetic';
@@ -571,7 +571,7 @@ export default function CertificateVerificationPage({ setActivePage }) {
                 <div className="text-[10.5px] font-semibold text-slate-400 uppercase tracking-wider">
                   Student Name:
                 </div>
-                <div className="text-base sm:text-lg font-extrabold text-white uppercase truncate tracking-wide mt-0.5">
+                <div className="text-base sm:text-lg font-extrabold text-white truncate tracking-wide mt-0.5">
                   {studentName}
                 </div>
                 <div className="text-xs font-bold text-sky-400 font-mono tracking-wider mt-0.5">

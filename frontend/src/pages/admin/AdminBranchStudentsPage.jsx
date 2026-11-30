@@ -14,7 +14,8 @@ import {
   Trash2,
   FileDown,
   School,
-  Paperclip
+  Paperclip,
+  FileCheck
 } from 'lucide-react';
 import CompactSelect from '../../components/CompactSelect';
 import StudentAvatar from '../../components/StudentAvatar';
