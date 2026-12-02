@@ -24,6 +24,7 @@ import {
   ChevronLeft,
   ChevronRight,
   Layers,
+  PenTool,
 } from 'lucide-react';
 import html2canvas from 'html2canvas-pro';
 import { jsPDF } from 'jspdf';
@@ -865,110 +866,141 @@ export default function StudentQuestionPaperView({ student, onClose }) {
       {/* =========================================================================
           TOP ACTION TOOLBAR
           ========================================================================= */}
-      <div className="no-print w-full max-w-[840px] bg-[#0c234b] text-white px-2.5 sm:px-4 py-2 sm:py-2.5 rounded-xl shadow-2xl flex flex-col sm:flex-row items-stretch sm:items-center justify-between gap-2 sticky top-2 z-[100000] border border-amber-400/40 mb-3">
-        {/* Row 1 on mobile / Left on desktop: Back button & Title */}
+      <div className="no-print w-full max-w-[840px] bg-[#0c234b] text-white px-2.5 sm:px-4 py-2 sm:py-2.5 rounded-xl shadow-2xl flex flex-col gap-2 sticky top-2 z-[100000] border border-amber-400/40 mb-3">
+        {/* Row 1: Student Context & Quick Actions (Never overlaps with actions) */}
         <div className="flex items-center justify-between gap-2 min-w-0">
+          {/* Left: Back button & Student Info */}
           <div className="flex items-center gap-2 min-w-0">
             <button
               type="button"
               onClick={onClose}
-              className="px-2.5 py-1.5 bg-white/10 hover:bg-white/20 active:scale-95 text-white rounded-lg text-xs font-bold transition flex items-center gap-1 cursor-pointer shrink-0"
+              className="px-2.5 py-1.5 bg-white/10 hover:bg-white/20 active:scale-95 text-white rounded-lg text-xs font-bold transition flex items-center gap-1 cursor-pointer shrink-0 border border-white/15"
               title="Close and return"
             >
               <ArrowLeft className="w-3.5 h-3.5 text-amber-300" />
               <span>Back</span>
             </button>
 
-            <div className="flex items-center gap-1.5 text-xs font-black min-w-0">
-              <BookOpen className="w-4 h-4 text-amber-400 shrink-0" />
-              <span className="truncate max-w-[170px] sm:max-w-[260px] text-white">
-                {studentDetails.testBookletTitle}
+            <div className="flex items-center gap-1.5 min-w-0">
+              <span className="text-xs sm:text-sm font-black text-white truncate max-w-[120px] xs:max-w-[160px] sm:max-w-[220px]">
+                {studentDetails.studentName}
+              </span>
+              <span className="font-mono text-[11px] sm:text-xs text-amber-300 font-bold bg-amber-500/20 px-1.5 sm:px-2 py-0.5 rounded-md border border-amber-400/40 shrink-0">
+                {studentDetails.regNo}
+              </span>
+              <span className="hidden md:inline-block text-[11px] text-slate-300 truncate max-w-[200px]">
+                • {studentDetails.testBookletTitle}
               </span>
             </div>
           </div>
+
+          {/* Right: Print & Close */}
+          <div className="flex items-center gap-1.5 shrink-0">
+            <button
+              type="button"
+              onClick={handlePrint}
+              disabled={isPrinting || isGeneratingPdf}
+              className="p-1.5 bg-white/15 hover:bg-white/25 active:scale-95 text-white rounded-lg transition cursor-pointer disabled:opacity-50 border border-white/20"
+              title="Print Merged Question Paper (Cover Page + Uploaded Documents)"
+            >
+              {isPrinting ? <Loader2 className="w-4 h-4 animate-spin text-amber-300" /> : <Printer className="w-4 h-4 text-amber-300" />}
+            </button>
+            <button
+              type="button"
+              onClick={onClose}
+              className="p-1.5 bg-white/10 hover:bg-rose-600 active:scale-95 text-white rounded-lg transition cursor-pointer"
+              title="Close"
+            >
+              <X className="w-4 h-4" />
+            </button>
+          </div>
         </div>
 
-        {/* Row 2 on mobile / Right on desktop: Action Buttons */}
-        <div className="flex items-center justify-between sm:justify-end gap-1.5 flex-wrap">
-          {/* UPLOAD QUESTIONS BUTTON - ALWAYS PROMINENT AND WORKING */}
-          <button
-            type="button"
-            onClick={() => questionsFileInputRef.current?.click()}
-            className="px-2.5 sm:px-3 py-1.5 bg-gradient-to-r from-sky-500 to-indigo-600 hover:from-sky-400 hover:to-indigo-500 active:scale-95 text-white rounded-lg text-xs font-black transition flex items-center gap-1.5 shadow-md cursor-pointer border border-sky-300/40"
-            title="Upload or attach question papers (PDF, Images, Word Docs)"
-          >
-            <FileUp className="w-3.5 h-3.5 text-amber-300 shrink-0" />
-            <span className="text-[11px] sm:text-xs">
-              {uploadedFiles.length > 0 ? '+ Upload More' : 'Upload Questions'}
-            </span>
-          </button>
-
-          {/* Files badge if files exist */}
-          {uploadedFiles.length > 0 && (
-            <div className="flex items-center gap-1 bg-amber-400 text-slate-950 px-2 py-1 rounded-lg text-xs font-black shadow-md border border-amber-300">
-              <Paperclip className="w-3.5 h-3.5 text-slate-900 shrink-0" />
-              <span className="truncate max-w-[80px] sm:max-w-[120px]" title={uploadedFiles[activeFileIndex]?.fileName || 'Question Papers'}>
-                {uploadedFiles.length === 1 ? '1 File' : `${uploadedFiles.length} Files`}
+        {/* Row 2: Action Buttons */}
+        <div className="flex flex-wrap items-center justify-between sm:justify-end gap-1.5 sm:gap-2 pt-2 border-t border-white/10">
+          <div className="flex items-center gap-1.5 flex-wrap">
+            {/* UPLOAD QUESTIONS BUTTON */}
+            <button
+              type="button"
+              onClick={() => questionsFileInputRef.current?.click()}
+              className="px-2 sm:px-2.5 py-1.5 bg-gradient-to-r from-sky-500 to-indigo-600 hover:from-sky-400 hover:to-indigo-500 active:scale-95 text-white rounded-lg text-[11px] sm:text-xs font-black transition flex items-center gap-1 sm:gap-1.5 shadow-md cursor-pointer border border-sky-300/40"
+              title="Upload or attach question papers (PDF, Images, Word Docs)"
+            >
+              <FileUp className="w-3.5 h-3.5 text-amber-300 shrink-0" />
+              <span>
+                {uploadedFiles.length > 0 ? '+ Upload More' : 'Upload Questions'}
               </span>
-              <button
-                type="button"
-                onClick={() => {
-                  attachedQuestionsRef.current?.scrollIntoView({ behavior: 'smooth', block: 'nearest' });
-                }}
-                className="px-1.5 py-0.5 bg-slate-950 hover:bg-slate-800 text-amber-300 rounded text-[10px] font-bold cursor-pointer transition flex items-center gap-0.5"
-                title="View attached questions"
-              >
-                <Eye className="w-2.5 h-2.5" />
-                <span className="hidden sm:inline">View</span>
-              </button>
-              <button
-                type="button"
-                onClick={handleRemoveAllQuestionsFiles}
-                className="p-1 hover:bg-rose-100 text-rose-800 rounded cursor-pointer transition"
-                title="Clear all uploaded files"
-              >
-                <X className="w-3 h-3" />
-              </button>
-            </div>
-          )}
+            </button>
 
-          {/* Edit Mode Toggle */}
-          <button
-            type="button"
-            onClick={() => setIsEditMode(!isEditMode)}
-            className={`px-2.5 py-1.5 rounded-lg text-xs font-black transition flex items-center gap-1 cursor-pointer ${
-              isEditMode
-                ? 'bg-rose-500 hover:bg-rose-600 text-white ring-2 ring-rose-300'
-                : 'bg-emerald-600 hover:bg-emerald-500 text-white'
-            }`}
-            title="Toggle Edit Mode"
-          >
-            {isEditMode ? <Unlock className="w-3.5 h-3.5" /> : <Edit3 className="w-3.5 h-3.5" />}
-            <span className="text-[11px] sm:text-xs">{isEditMode ? 'Editing' : 'Edit'}</span>
-          </button>
+            {/* Files badge if files exist */}
+            {uploadedFiles.length > 0 && (
+              <div className="flex items-center gap-1 bg-amber-400 text-slate-950 px-2 py-1 rounded-lg text-xs font-black shadow-md border border-amber-300">
+                <Paperclip className="w-3.5 h-3.5 text-slate-900 shrink-0" />
+                <span className="truncate max-w-[80px] sm:max-w-[120px]" title={uploadedFiles[activeFileIndex]?.fileName || 'Question Papers'}>
+                  {uploadedFiles.length === 1 ? '1 File' : `${uploadedFiles.length} Files`}
+                </span>
+                <button
+                  type="button"
+                  onClick={() => {
+                    attachedQuestionsRef.current?.scrollIntoView({ behavior: 'smooth', block: 'nearest' });
+                  }}
+                  className="px-1.5 py-0.5 bg-slate-950 hover:bg-slate-800 text-amber-300 rounded text-[10px] font-bold cursor-pointer transition flex items-center gap-0.5"
+                  title="View attached questions"
+                >
+                  <Eye className="w-2.5 h-2.5" />
+                  <span className="hidden sm:inline">View</span>
+                </button>
+                <button
+                  type="button"
+                  onClick={handleRemoveAllQuestionsFiles}
+                  className="p-1 hover:bg-rose-100 text-rose-800 rounded cursor-pointer transition"
+                  title="Clear all uploaded files"
+                >
+                  <X className="w-3 h-3" />
+                </button>
+              </div>
+            )}
+          </div>
 
-          {/* Download PDF */}
-          <button
-            type="button"
-            onClick={handleDownloadPdf}
-            disabled={isGeneratingPdf || isPrinting}
-            className="px-2.5 py-1.5 bg-amber-400 hover:bg-amber-300 active:scale-95 text-slate-950 rounded-lg text-xs font-black transition flex items-center gap-1 shadow-sm cursor-pointer disabled:opacity-50"
-            title="Download Merged Question Paper as PDF (Cover Page + Uploaded Documents)"
-          >
-            {isGeneratingPdf ? <Loader2 className="w-3.5 h-3.5 animate-spin" /> : <Download className="w-3.5 h-3.5" />}
-            <span>PDF</span>
-          </button>
+          <div className="flex items-center gap-1 sm:gap-1.5 flex-wrap">
+            {/* Customize School Details & Logo */}
+            <button
+              type="button"
+              onClick={() => window.dispatchEvent(new CustomEvent('bsel_open_cover_customization_modal'))}
+              className="px-2 sm:px-2.5 py-1.5 bg-amber-500/20 hover:bg-amber-500/30 text-amber-300 rounded-lg text-[11px] sm:text-xs font-bold transition flex items-center gap-1 border border-amber-400/40 cursor-pointer shadow-xs active:scale-95"
+              title="Customize School Name, Logo & Principal Signature"
+            >
+              <PenTool className="w-3.5 h-3.5" />
+              <span>Customize</span>
+            </button>
 
-          {/* Print */}
-          <button
-            type="button"
-            onClick={handlePrint}
-            disabled={isPrinting || isGeneratingPdf}
-            className="p-1.5 bg-white/15 hover:bg-white/25 active:scale-95 text-white rounded-lg transition cursor-pointer disabled:opacity-50"
-            title="Print Merged Question Paper (Cover Page + Uploaded Documents)"
-          >
-            {isPrinting ? <Loader2 className="w-4 h-4 animate-spin text-amber-300" /> : <Printer className="w-4 h-4" />}
-          </button>
+            {/* Edit Mode Toggle */}
+            <button
+              type="button"
+              onClick={() => setIsEditMode(!isEditMode)}
+              className={`px-2 sm:px-2.5 py-1.5 rounded-lg text-[11px] sm:text-xs font-black transition flex items-center gap-1 cursor-pointer active:scale-95 ${
+                isEditMode
+                  ? 'bg-rose-500 hover:bg-rose-600 text-white ring-2 ring-rose-300'
+                  : 'bg-emerald-600 hover:bg-emerald-500 text-white'
+              }`}
+              title="Toggle Edit Mode"
+            >
+              {isEditMode ? <Unlock className="w-3.5 h-3.5" /> : <Edit3 className="w-3.5 h-3.5" />}
+              <span>{isEditMode ? 'Editing' : 'Edit'}</span>
+            </button>
+
+            {/* Download PDF */}
+            <button
+              type="button"
+              onClick={handleDownloadPdf}
+              disabled={isGeneratingPdf || isPrinting}
+              className="px-2.5 sm:px-3 py-1.5 bg-amber-400 hover:bg-amber-300 active:scale-95 text-slate-950 rounded-lg text-[11px] sm:text-xs font-black transition flex items-center gap-1 shadow-sm cursor-pointer disabled:opacity-50"
+              title="Download Merged Question Paper as PDF (Cover Page + Uploaded Documents)"
+            >
+              {isGeneratingPdf ? <Loader2 className="w-3.5 h-3.5 animate-spin" /> : <Download className="w-3.5 h-3.5" />}
+              <span>PDF</span>
+            </button>
+          </div>
         </div>
       </div>
 
@@ -976,25 +1008,25 @@ export default function StudentQuestionPaperView({ student, onClose }) {
           EDIT CONTROLS BANNER (VISIBLE WHEN EDIT MODE IS ACTIVE)
           ========================================================================= */}
       {isEditMode && (
-        <div className="no-print w-full max-w-[840px] bg-gradient-to-r from-amber-500 to-orange-500 text-slate-950 px-3.5 py-2 rounded-xl shadow-lg border border-amber-300 flex items-center justify-between gap-2 mb-3 flex-wrap animate-in fade-in duration-150">
-          <div className="flex items-center gap-2 text-xs font-black">
+        <div className="no-print w-full max-w-[840px] bg-gradient-to-r from-amber-500 to-orange-500 text-slate-950 px-2.5 sm:px-3.5 py-1.5 sm:py-2 rounded-xl shadow-lg border border-amber-300 flex items-center justify-between gap-1.5 sm:gap-2 mb-3 flex-wrap animate-in fade-in duration-150">
+          <div className="flex items-center gap-1.5 sm:gap-2 text-xs font-black">
             <span className="w-2 h-2 rounded-full bg-red-600 animate-ping" />
-            <span>Super Admin Edit Mode:</span>
+            <span>Admin Edit:</span>
             <span className="font-semibold text-slate-900 hidden sm:inline">
               Click any field on the paper or branch logo to edit in-place.
             </span>
           </div>
 
-          <div className="flex items-center gap-1.5 flex-wrap">
+          <div className="flex items-center gap-1 sm:gap-1.5 flex-wrap">
             {/* Paper Type selector */}
-            <div className="flex items-center gap-1 bg-white/70 rounded px-1 py-0.5">
+            <div className="flex items-center gap-0.5 sm:gap-1 bg-white/70 rounded px-1 py-0.5">
               <span className="text-[10px] font-black text-slate-900 mr-0.5">TYPE:</span>
               {PAPER_TYPES.map((t) => (
                 <button
                   key={t}
                   type="button"
                   onClick={() => setPaperType(t)}
-                  className={`w-6 h-6 rounded text-[11px] font-black transition cursor-pointer ${
+                  className={`w-5 h-5 sm:w-6 sm:h-6 rounded text-[10px] sm:text-[11px] font-black transition cursor-pointer ${
                     studentDetails.paperType === t
                       ? 'bg-slate-950 text-amber-300 shadow-xs'
                       : 'bg-white text-slate-950 hover:bg-slate-100'
@@ -1006,27 +1038,27 @@ export default function StudentQuestionPaperView({ student, onClose }) {
               <button
                 type="button"
                 onClick={handleRandomType}
-                className="ml-0.5 px-1.5 h-6 rounded bg-white hover:bg-slate-100 text-slate-950 text-[10px] font-black flex items-center gap-0.5 cursor-pointer"
+                className="ml-0.5 px-1 sm:px-1.5 h-5 sm:h-6 rounded bg-white hover:bg-slate-100 text-slate-950 text-[9px] sm:text-[10px] font-black flex items-center gap-0.5 cursor-pointer"
                 title="Pick a random paper type"
               >
-                <Shuffle className="w-3 h-3 text-amber-700" />
-                <span>Random</span>
+                <Shuffle className="w-2.5 h-2.5 sm:w-3 sm:h-3 text-amber-700" />
+                <span className="hidden xs:inline">Random</span>
               </button>
             </div>
 
             <button
               type="button"
               onClick={handleSave}
-              className="px-2.5 py-1 bg-slate-950 hover:bg-slate-800 text-white rounded text-[11px] font-black transition flex items-center gap-1 shadow-xs cursor-pointer"
+              className="px-2 sm:px-2.5 py-1 bg-slate-950 hover:bg-slate-800 text-white rounded text-[11px] font-black transition flex items-center gap-1 shadow-xs cursor-pointer"
             >
               <Save className="w-3 h-3 text-emerald-400" />
-              <span>Save Changes</span>
+              <span>Save</span>
             </button>
 
             <button
               type="button"
               onClick={handleReset}
-              className="px-2 py-1 bg-rose-700 hover:bg-rose-800 text-white rounded text-[11px] font-bold transition flex items-center gap-1 cursor-pointer"
+              className="px-1.5 sm:px-2 py-1 bg-rose-700 hover:bg-rose-800 text-white rounded text-[11px] font-bold transition flex items-center gap-1 cursor-pointer"
               title="Reset to default template"
             >
               <RotateCcw className="w-3 h-3" />
