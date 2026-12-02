@@ -41,6 +41,8 @@ import {
   getStudentScopeKey,
   readStudentUploadedQuestions,
   resolveStudentGrade,
+  resolveStudentCategory,
+  matchesStudentCourseFilter,
 } from '../../utils/studentDataHelpers';
 import CompactSelect from '../../components/CompactSelect';
 import { ACADEMIC_STAGES, getAcademicStageFromAge } from '../../utils/academicStages';
@@ -74,17 +76,17 @@ export const getStoredStudentEnquiries = () => {
         franchiseName: u.franchiseName || '',
         schoolId: u.schoolId || null,
         franchiseId: u.franchiseId || null,
-        admissionCategory: u.admissionCategory || u.category || 'Branch',
-        category: u.category || u.admissionCategory || 'Branch',
+        admissionCategory: u.admissionCategory || u.category || '',
+        category: u.category || u.admissionCategory || '',
         studentName: u.studentName || u.name || 'Student',
         name: u.studentName || u.name || 'Student',
         parentName: parent,
         fatherName: parent,
         courseName: u.program || u.courseName || 'Abacus Speed Arithmetic',
         program: u.program || u.courseName || 'Abacus Speed Arithmetic',
-        grade: (Array.isArray(u.selectedCourses) && u.selectedCourses[0]?.level) || (Array.isArray(u.courses) && u.courses[0]?.level) || u.level || u.courseLevel || u.grade || ((u.program || u.courseName || '').match(/(?:Level|Lvl|L|Module|Stage)\s*(\d+)/i) ? `Level ${(u.program || u.courseName).match(/(?:Level|Lvl|L|Module|Stage)\s*(\d+)/i)[1]}` : 'Level 1'),
-        level: (Array.isArray(u.selectedCourses) && u.selectedCourses[0]?.level) || (Array.isArray(u.courses) && u.courses[0]?.level) || u.level || u.courseLevel || u.grade || ((u.program || u.courseName || '').match(/(?:Level|Lvl|L|Module|Stage)\s*(\d+)/i) ? `Level ${(u.program || u.courseName).match(/(?:Level|Lvl|L|Module|Stage)\s*(\d+)/i)[1]}` : 'Level 1'),
-        courseLevel: (Array.isArray(u.selectedCourses) && u.selectedCourses[0]?.level) || (Array.isArray(u.courses) && u.courses[0]?.level) || u.courseLevel || u.level || u.grade || ((u.program || u.courseName || '').match(/(?:Level|Lvl|L|Module|Stage)\s*(\d+)/i) ? `Level ${(u.program || u.courseName).match(/(?:Level|Lvl|L|Module|Stage)\s*(\d+)/i)[1]}` : 'Level 1'),
+        grade: (Array.isArray(u.selectedCourses) && u.selectedCourses[0]?.level) || (Array.isArray(u.courses) && u.courses[0]?.level) || u.level || u.courseLevel || u.grade || ((u.program || u.courseName || '').match(/\b(?:Level|Lvl|L|Module|Stage)\s*(\d+)/i) ? `Level ${(u.program || u.courseName).match(/\b(?:Level|Lvl|L|Module|Stage)\s*(\d+)/i)[1]}` : 'Level 1'),
+        level: (Array.isArray(u.selectedCourses) && u.selectedCourses[0]?.level) || (Array.isArray(u.courses) && u.courses[0]?.level) || u.level || u.courseLevel || u.grade || ((u.program || u.courseName || '').match(/\b(?:Level|Lvl|L|Module|Stage)\s*(\d+)/i) ? `Level ${(u.program || u.courseName).match(/\b(?:Level|Lvl|L|Module|Stage)\s*(\d+)/i)[1]}` : 'Level 1'),
+        courseLevel: (Array.isArray(u.selectedCourses) && u.selectedCourses[0]?.level) || (Array.isArray(u.courses) && u.courses[0]?.level) || u.courseLevel || u.level || u.grade || ((u.program || u.courseName || '').match(/\b(?:Level|Lvl|L|Module|Stage)\s*(\d+)/i) ? `Level ${(u.program || u.courseName).match(/\b(?:Level|Lvl|L|Module|Stage)\s*(\d+)/i)[1]}` : 'Level 1'),
         courseDuration: u.courseDuration || u.duration || '6 Months',
         duration: u.duration || u.courseDuration || '6 Months',
         selectedCourses: Array.isArray(u.selectedCourses) ? u.selectedCourses : (Array.isArray(u.courses) ? u.courses : []),
@@ -186,68 +188,7 @@ export default function AdminBranchStudentDetailsPage({
   };
 
   // Category determination
-  const getStudentCategory = (student) => {
-    if (!student) return 'Branch';
-
-    const cat = String(student.admissionCategory || student.category || student.channel || '').trim().toLowerCase();
-
-    // 1. Direct explicit category check (highest priority)
-    if (cat === 'school') return 'School';
-    if (cat === 'academy' || cat === 'franchise') return 'Academy';
-    if (cat === 'branch' || cat === 'individual' || cat === 'direct') return 'Branch';
-
-    // 2. ID-based check
-    if (student.schoolId) return 'School';
-    if (student.franchiseId) return 'Academy';
-
-    // 3. Names and Institution checks
-    const fName = String(student.franchiseName || '').trim().toLowerCase();
-    if (fName && !fName.includes('regional branch') && !fName.endsWith(' branch')) {
-      return 'Academy';
-    }
-
-    const sName = String(student.schoolName || '').trim().toLowerCase();
-    const bName = String(student.branch || student.branchName || '').trim().toLowerCase();
-
-    // If schoolName is just the branch name (e.g. "Tenkasi Branch" or "Tenkasi"), it's NOT a school
-    const isSchoolNameJustBranch = sName && (
-      sName === bName || 
-      sName.includes('regional branch') || 
-      sName.endsWith(' branch') ||
-      (bName && (bName.includes(sName) || sName.includes(bName)))
-    );
-
-    if (sName && !isSchoolNameJustBranch) {
-      if (sName.includes('school') || sName.includes('matric') || sName.includes('vidyalaya') || sName.includes('cbse') || sName.includes('higher secondary')) {
-        return 'School';
-      }
-      if (sName.includes('academy') || sName.includes('studio') || sName.includes('tuition') || sName.includes('institute')) {
-        return 'Academy';
-      }
-    }
-
-    const inst = String(student.institution || '').trim().toLowerCase();
-    const isInstJustBranch = inst && (
-      inst === bName ||
-      inst.includes('regional branch') ||
-      inst.endsWith(' branch') ||
-      (bName && (bName.includes(inst) || inst.includes(bName)))
-    );
-
-    if (inst && !isInstJustBranch) {
-      if (inst.includes('school') || inst.includes('matric') || inst.includes('vidyalaya') || inst.includes('cbse') || inst.includes('higher secondary')) {
-        return 'School';
-      }
-      if (inst.includes('academy') || inst.includes('franchise') || inst.includes('studio') || inst.includes('tuition') || inst.includes('institute') || inst.includes('center') || inst.includes('centre')) {
-        return 'Academy';
-      }
-    }
-
-    if (cat.includes('school')) return 'School';
-    if (cat.includes('franchise') || cat.includes('academy')) return 'Academy';
-
-    return 'Branch';
-  };
+  const getStudentCategory = (student) => resolveStudentCategory(student, schoolsList);
 
   const getCategoryBadge = (student) => {
     const category = getStudentCategory(student);
@@ -286,7 +227,7 @@ export default function AdminBranchStudentDetailsPage({
       student.program
     ].filter(Boolean).join(' ');
 
-    const levelMatch = rawToCheck.match(/(?:Level|Lvl|L|Module|Stage)\s*(\d+)/i);
+    const levelMatch = rawToCheck.match(/\b(?:Level|Lvl|L|Module|Stage)\s*(\d+)/i);
     if (levelMatch) {
       levelNum = parseInt(levelMatch[1], 10);
       level = `Level ${levelNum}`;
@@ -303,7 +244,7 @@ export default function AdminBranchStudentDetailsPage({
       if (!matchedStage) {
         const stLower = student.studentStage.toLowerCase();
         for (let i = 12; i >= 1; i--) {
-          if (stLower.includes(`class ${i}`)) {
+          if (new RegExp(`\\bclass\\s*${i}\\b`, 'i').test(stLower)) {
             matchedStage = ACADEMIC_STAGES.find(s => s.className === `Class ${i}`);
             if (matchedStage) break;
           }
@@ -312,36 +253,31 @@ export default function AdminBranchStudentDetailsPage({
     }
 
     if (!matchedStage && (student.studentClass || student.standard || student.className)) {
-      const cls = (student.studentClass || student.standard || student.className).toLowerCase();
-      matchedStage = ACADEMIC_STAGES.find(s => s.className?.toLowerCase() === cls || s.stage?.toLowerCase().includes(cls));
+      const clsRaw = String(student.studentClass || student.standard || student.className).trim();
+      const clsLower = clsRaw.toLowerCase();
+      matchedStage = ACADEMIC_STAGES.find(s => s.className?.toLowerCase() === clsLower);
+      if (!matchedStage) {
+        const clsNumMatch = clsRaw.match(/\b(?:class|std|standard)?\s*(\d{1,2})(?:st|nd|rd|th)?\b/i);
+        if (clsNumMatch) {
+          const n = parseInt(clsNumMatch[1], 10);
+          if (n >= 1 && n <= 12) {
+            matchedStage = ACADEMIC_STAGES.find(s => s.className === `Class ${n}`);
+          }
+        }
+      }
     }
 
     if (!matchedStage && gradeStr) {
-      const gLower = gradeStr.toLowerCase();
-      if (gLower.includes('12') || gLower.includes('12th')) {
-        matchedStage = ACADEMIC_STAGES.find(s => s.className === 'Class 12');
-      } else if (gLower.includes('11') || gLower.includes('11th')) {
-        matchedStage = ACADEMIC_STAGES.find(s => s.className === 'Class 11');
-      } else if (gLower.includes('10') || gLower.includes('10th')) {
-        matchedStage = ACADEMIC_STAGES.find(s => s.className === 'Class 10');
-      } else if (gLower.includes('9') || gLower.includes('9th')) {
-        matchedStage = ACADEMIC_STAGES.find(s => s.className === 'Class 9');
-      } else if (gLower.includes('8') || gLower.includes('8th')) {
-        matchedStage = ACADEMIC_STAGES.find(s => s.className === 'Class 8');
-      } else if (gLower.includes('7') || gLower.includes('7th')) {
-        matchedStage = ACADEMIC_STAGES.find(s => s.className === 'Class 7');
-      } else if (gLower.includes('6') || gLower.includes('6th')) {
-        matchedStage = ACADEMIC_STAGES.find(s => s.className === 'Class 6');
-      } else if (gLower.includes('5') || gLower.includes('5th')) {
-        matchedStage = ACADEMIC_STAGES.find(s => s.className === 'Class 5');
-      } else if (gLower.includes('4') || gLower.includes('4th')) {
-        matchedStage = ACADEMIC_STAGES.find(s => s.className === 'Class 4');
-      } else if (gLower.includes('3') || gLower.includes('3rd')) {
-        matchedStage = ACADEMIC_STAGES.find(s => s.className === 'Class 3');
-      } else if (gLower.includes('2') || gLower.includes('2nd')) {
-        matchedStage = ACADEMIC_STAGES.find(s => s.className === 'Class 2');
-      } else if (gLower.includes('1') || gLower.includes('1st')) {
-        matchedStage = ACADEMIC_STAGES.find(s => s.className === 'Class 1');
+      // Only treat gradeStr as a school class if it explicitly mentions Class/Std/Grade or is a bare ordinal/number (not "Level X")
+      const cleanedGrade = gradeStr.replace(/\b(?:level|lvl|module|stage)\s*\d+\b/gi, '').trim();
+      const gradeClassMatch =
+        cleanedGrade.match(/\b(?:class|std|standard|grade)\s*(\d{1,2})(?:st|nd|rd|th)?\b/i) ||
+        cleanedGrade.match(/^(\d{1,2})(?:st|nd|rd|th)?$/i);
+      if (gradeClassMatch) {
+        const n = parseInt(gradeClassMatch[1], 10);
+        if (n >= 1 && n <= 12) {
+          matchedStage = ACADEMIC_STAGES.find(s => s.className === `Class ${n}`);
+        }
       }
     }
 
@@ -410,24 +346,38 @@ export default function AdminBranchStudentDetailsPage({
     { value: 'School', label: 'School' }
   ], []);
 
-  // Official courses for filtering
-  const allCourses = useMemo(() => [
-    { value: 'All', label: 'All Courses' },
-    { value: 'ABACUS SPEED ARITHMETIC', label: 'ABACUS SPEED ARITHMETIC', keywords: ['abacus'] },
-    { value: 'CALLIGRAPHY & HANDWRITING MASTERY', label: 'CALLIGRAPHY & HANDWRITING MASTERY', keywords: ['handwriting', 'calligraphy'] },
-    { value: 'EARLY PHONICS & READING MASTERY', label: 'EARLY PHONICS & READING MASTERY', keywords: ['phonics', 'reading'] },
-    { value: 'CREATIVE DRAWING & VISUAL ARTS', label: 'CREATIVE DRAWING & VISUAL ARTS', keywords: ['drawing', 'visual arts', 'art'] },
-    { value: 'COGNITIVE MEMORY & RECALL MASTERY', label: 'COGNITIVE MEMORY & RECALL MASTERY', keywords: ['memory', 'cognitive'] },
-    { value: 'CLASSICAL BHARATANATYAM DANCE', label: 'CLASSICAL BHARATANATYAM DANCE', keywords: ['bharatanatyam', 'dance'] },
-    { value: 'MICROSOFT OFFICE PRODUCTIVITY SUITE', label: 'MICROSOFT OFFICE PRODUCTIVITY SUITE', keywords: ['office', 'ms office', 'word', 'excel'] },
-    { value: 'HTML5 WEBPAGE ARCHITECTURE', label: 'HTML5 WEBPAGE ARCHITECTURE', keywords: ['html'] },
-    { value: 'CSS3 STYLING, FLEXBOX, GRID & ANIMATIONS', label: 'CSS3 STYLING, FLEXBOX, GRID & ANIMATIONS', keywords: ['css'] },
-    { value: 'PYTHON PROGRAMMING & LOGICAL THINKING', label: 'PYTHON PROGRAMMING & LOGICAL THINKING', keywords: ['python'] },
-    { value: 'COMPUTER HARDWARE & DIGITAL LITERACY', label: 'COMPUTER HARDWARE & DIGITAL LITERACY', keywords: ['computer', 'hardware'] },
-    { value: 'ADOBE PHOTOSHOP & DIGITAL IMAGING', label: 'ADOBE PHOTOSHOP & DIGITAL IMAGING', keywords: ['photoshop'] },
-    { value: 'ARTIFICIAL INTELLIGENCE & PRODUCTIVITY', label: 'ARTIFICIAL INTELLIGENCE & PRODUCTIVITY', keywords: ['artificial intelligence', 'ai'] },
-    { value: 'CANVA VISUAL DESIGN & BRANDING', label: 'CANVA VISUAL DESIGN & BRANDING', keywords: ['canva'] }
-  ], []);
+  // Official courses for filtering (includes any dynamically stored/enrolled courses)
+  const allCourses = useMemo(() => {
+    const base = [
+      { value: 'All', label: 'All Courses' },
+      { value: 'ABACUS SPEED ARITHMETIC', label: 'ABACUS SPEED ARITHMETIC', keywords: ['abacus'] },
+      { value: 'CALLIGRAPHY & HANDWRITING MASTERY', label: 'CALLIGRAPHY & HANDWRITING MASTERY', keywords: ['handwriting', 'calligraphy'] },
+      { value: 'EARLY PHONICS & READING MASTERY', label: 'EARLY PHONICS & READING MASTERY', keywords: ['phonics', 'reading'] },
+      { value: 'CREATIVE DRAWING & VISUAL ARTS', label: 'CREATIVE DRAWING & VISUAL ARTS', keywords: ['drawing', 'visual arts', 'arts', 'art'] },
+      { value: 'COGNITIVE MEMORY & RECALL MASTERY', label: 'COGNITIVE MEMORY & RECALL MASTERY', keywords: ['memory', 'cognitive'] },
+      { value: 'CLASSICAL BHARATANATYAM DANCE', label: 'CLASSICAL BHARATANATYAM DANCE', keywords: ['bharatanatyam', 'dance'] },
+      { value: 'MICROSOFT OFFICE PRODUCTIVITY SUITE', label: 'MICROSOFT OFFICE PRODUCTIVITY SUITE', keywords: ['office', 'ms office', 'word', 'excel'] },
+      { value: 'HTML5 WEBPAGE ARCHITECTURE', label: 'HTML5 WEBPAGE ARCHITECTURE', keywords: ['html', 'html5'] },
+      { value: 'CSS3 STYLING, FLEXBOX, GRID & ANIMATIONS', label: 'CSS3 STYLING, FLEXBOX, GRID & ANIMATIONS', keywords: ['css', 'css3'] },
+      { value: 'PYTHON PROGRAMMING & LOGICAL THINKING', label: 'PYTHON PROGRAMMING & LOGICAL THINKING', keywords: ['python'] },
+      { value: 'COMPUTER HARDWARE & DIGITAL LITERACY', label: 'COMPUTER HARDWARE & DIGITAL LITERACY', keywords: ['computer', 'hardware'] },
+      { value: 'ADOBE PHOTOSHOP & DIGITAL IMAGING', label: 'ADOBE PHOTOSHOP & DIGITAL IMAGING', keywords: ['photoshop'] },
+      { value: 'ARTIFICIAL INTELLIGENCE & PRODUCTIVITY', label: 'ARTIFICIAL INTELLIGENCE & PRODUCTIVITY', keywords: ['artificial intelligence', 'ai'] },
+      { value: 'CANVA VISUAL DESIGN & BRANDING', label: 'CANVA VISUAL DESIGN & BRANDING', keywords: ['canva'] }
+    ];
+
+    const seen = new Set(base.map((c) => c.value.toLowerCase()));
+    (courses || []).forEach((c) => {
+      const name = String(c?.fullName || c?.name || c?.title || '').trim().toUpperCase();
+      if (name && !seen.has(name.toLowerCase())) {
+        const words = name.toLowerCase().split(/[\s,&-]+/).filter((w) => w.length > 3);
+        base.push({ value: name, label: name, keywords: words.slice(0, 3) });
+        seen.add(name.toLowerCase());
+      }
+    });
+
+    return base;
+  }, [courses]);
 
   // Class options
   const classOptions = useMemo(() => [
@@ -477,9 +427,14 @@ export default function AdminBranchStudentDetailsPage({
     return enquiries.filter((item) => {
       // 1. Branch scoping if activeBranch is specific
       if (activeBranch && activeBranch !== 'All branches') {
-        const itemBranch = (item.branchName || item.branch || item.institution || '').toLowerCase();
-        const target = activeBranch.toLowerCase();
-        if (!itemBranch.includes(target) && !target.includes(itemBranch)) {
+        const cleanBranchStr = (v) =>
+          String(v || '')
+            .toLowerCase()
+            .replace(/\s*(regional\s+)?branch\b/g, '')
+            .trim();
+        const target = cleanBranchStr(activeBranch);
+        const itemBranch = cleanBranchStr(item.branch || item.branchName || item.institution);
+        if (target && itemBranch && !itemBranch.includes(target) && !target.includes(itemBranch)) {
           return false;
         }
       }
@@ -487,14 +442,19 @@ export default function AdminBranchStudentDetailsPage({
       // 2. Search query filter
       if (searchQuery.trim()) {
         const q = searchQuery.toLowerCase().trim();
+        const qDigits = q.replace(/\D/g, '');
+        const phoneStr = String(item.mobile || item.phone || '');
         const matches =
           (item.admissionNo || '').toLowerCase().includes(q) ||
           (item.registerNumber || '').toLowerCase().includes(q) ||
           (item.userId || '').toLowerCase().includes(q) ||
           (item.studentName || item.name || '').toLowerCase().includes(q) ||
+          (item.parentName || item.fatherName || '').toLowerCase().includes(q) ||
           (item.branchName || item.branch || '').toLowerCase().includes(q) ||
+          (item.institution || item.schoolName || item.franchiseName || '').toLowerCase().includes(q) ||
           (item.courseName || item.program || '').toLowerCase().includes(q) ||
-          (item.mobile || item.phone || '').includes(q) ||
+          phoneStr.toLowerCase().includes(q) ||
+          (qDigits.length > 0 && phoneStr.replace(/\D/g, '').includes(qDigits)) ||
           (item.status || '').toLowerCase().includes(q);
         if (!matches) return false;
       }
@@ -512,46 +472,45 @@ export default function AdminBranchStudentDetailsPage({
         }
       }
 
-      // 4. Class Filter
+      // 4. Class Filter (exact Class 1..Class 12 match so Class 1 never matches Class 10/11/12)
       if (classFilter !== 'All') {
         const acad = getStudentAcademicCategory(item);
-        const itemClass = [acad.className, item.studentClass, item.standard, item.class, item.className, item.grade].filter(Boolean).map(v => String(v).toLowerCase()).join(' ');
-        const targetClass = classFilter.toLowerCase();
-        if (!itemClass.includes(targetClass)) return false;
+        const targetClass = classFilter.toLowerCase().trim();
+        if (acad.className.toLowerCase().trim() !== targetClass) {
+          return false;
+        }
       }
 
-      // 5. Level Filter
+      // 5. Level Filter (matches displayed Level 1..Level 9 exactly)
       if (levelFilter !== 'All') {
+        const targetNum = parseInt(levelFilter.toLowerCase().replace(/\D/g, ''), 10);
+        const rowId = item.id || item.admissionNo || item.userId;
+        const overridden = studentLevels[rowId];
         const acad = getStudentAcademicCategory(item);
-        const targetNum = parseInt(levelFilter.toLowerCase().replace('level_', '').replace('level ', '').trim(), 10);
-        const itemLevel = [acad.level, item.level, item.grade, item.courseLevel].filter(Boolean).map(v => String(v).toLowerCase()).join(' ');
-        const targetLevel = `level ${targetNum}`;
-        const numMatch = !isNaN(targetNum) && acad.levelNum === targetNum;
-        if (!numMatch && !itemLevel.includes(targetLevel) && !itemLevel.includes(levelFilter.toLowerCase())) return false;
+        const activeLvl = overridden || [
+          Array.isArray(item.selectedCourses) && item.selectedCourses[0]?.level,
+          item.level,
+          item.courseLevel,
+          item.grade,
+          acad.level
+        ].find(Boolean) || acad.level;
+        const lvlMatch = String(activeLvl).match(/\b(?:level|lvl|l|module|stage)\s*(\d+)\b/i);
+        const resolvedNum = lvlMatch ? parseInt(lvlMatch[1], 10) : acad.levelNum;
+        if (!isNaN(targetNum) && resolvedNum !== targetNum) {
+          return false;
+        }
       }
 
-      // 6. Course Filter
+      // 6. Course Filter (word-boundary safe matching)
       if (courseFilter !== 'All') {
-        const selectedCourseObj = allCourses.find((c) => c.value === courseFilter);
-        const allCourseTexts = [
-          item.courseName,
-          item.program,
-          item.course,
-          ...(Array.isArray(item.selectedCourses) ? item.selectedCourses.map(c => c?.courseName || c?.name) : []),
-          ...(Array.isArray(item.courses) ? item.courses.map(c => c?.courseName || c?.name) : [])
-        ].filter(Boolean).map(v => String(v).toLowerCase()).join(' ');
-
-        if (selectedCourseObj && selectedCourseObj.keywords) {
-          const match = selectedCourseObj.keywords.some((kw) => allCourseTexts.includes(kw.toLowerCase()));
-          if (!match && !allCourseTexts.includes(courseFilter.toLowerCase())) return false;
-        } else if (!allCourseTexts.includes(courseFilter.toLowerCase())) {
+        if (!matchesStudentCourseFilter(item, courseFilter, allCourses)) {
           return false;
         }
       }
 
       return true;
     });
-  }, [enquiries, activeBranch, searchQuery, categoryFilter, classFilter, levelFilter, courseFilter, allCourses]);
+  }, [enquiries, activeBranch, searchQuery, categoryFilter, classFilter, levelFilter, courseFilter, allCourses, schoolsList, studentLevels]);
 
   // Pagination calculations
   const totalRecords = filteredRecords.length;
@@ -777,7 +736,7 @@ export default function AdminBranchStudentDetailsPage({
 
     // 5. If rawLevel is missing or generic "Level 1" / "Class 1", check if level is embedded in courseName or program, e.g. "Abacus Speed Math (Level 4) & Fine Arts"
     if (!rawLevel || rawLevel === 'Level 1' || String(rawLevel).toLowerCase().startsWith('class')) {
-      const embeddedMatch = (item.courseName || item.program || '').match(/(?:Level|Lvl|L|Module|Stage)\s*(\d+)/i);
+      const embeddedMatch = (item.courseName || item.program || '').match(/\b(?:Level|Lvl|L|Module|Stage)\s*(\d+)/i);
       if (embeddedMatch) {
         rawLevel = `Level ${embeddedMatch[1]}`;
       }
@@ -806,7 +765,7 @@ export default function AdminBranchStudentDetailsPage({
       if (exactMatch) return exactMatch.value;
 
       // Extract number: e.g. "Level 4: Combination Formulas..." -> "Level 4"
-      const numMatch = cleanRaw.match(/(?:Level|Lvl|L|Module|Stage)\s*(\d+)/i);
+      const numMatch = cleanRaw.match(/\b(?:Level|Lvl|L|Module|Stage)\s*(\d+)/i);
       if (numMatch) {
         const num = numMatch[1];
         const numLevelMatch = available.find((l) => {

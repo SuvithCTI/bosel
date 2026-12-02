@@ -25,6 +25,8 @@ import { ACADEMIC_STAGES, getAcademicStageFromAge } from '../../utils/academicSt
 import {
   getStudentScopeKey,
   readStudentUploadedQuestions,
+  resolveStudentCategory,
+  matchesStudentCourseFilter,
 } from '../../utils/studentDataHelpers';
 import {
   getStudentWorksheets,
@@ -138,7 +140,15 @@ export default function AdminBranchStudentsPage({
     // 1. Detect Level from grade, level, or selectedCourses
     let level = '';
     let levelNum = null;
-    const levelMatch = gradeStr.match(/Level\s*(\d+)/i) || String(student.level || '').match(/Level\s*(\d+)/i);
+    const rawLevelSources = [
+      Array.isArray(student.selectedCourses) ? student.selectedCourses.map(c => c?.level).join(' ') : '',
+      student.level,
+      student.courseLevel,
+      gradeStr,
+      student.courseName,
+      student.program
+    ].filter(Boolean).join(' ');
+    const levelMatch = rawLevelSources.match(/\b(?:Level|Lvl|L|Module|Stage)\s*(\d+)\b/i);
     if (levelMatch) {
       levelNum = parseInt(levelMatch[1], 10);
       level = `Level ${levelNum}`;
@@ -155,7 +165,7 @@ export default function AdminBranchStudentsPage({
       if (!matchedStage) {
         const stLower = student.studentStage.toLowerCase();
         for (let i = 12; i >= 1; i--) {
-          if (stLower.includes(`class ${i}`)) {
+          if (new RegExp(`\\bclass\\s*${i}\\b`, 'i').test(stLower)) {
             matchedStage = ACADEMIC_STAGES.find(s => s.className === `Class ${i}`);
             if (matchedStage) break;
           }
@@ -163,36 +173,31 @@ export default function AdminBranchStudentsPage({
       }
     }
 
-    if (!matchedStage && student.studentClass) {
-      matchedStage = ACADEMIC_STAGES.find(s => s.className.toLowerCase() === student.studentClass.toLowerCase());
+    if (!matchedStage && (student.studentClass || student.standard || student.className)) {
+      const clsRaw = String(student.studentClass || student.standard || student.className).trim();
+      const clsLower = clsRaw.toLowerCase();
+      matchedStage = ACADEMIC_STAGES.find(s => s.className.toLowerCase() === clsLower);
+      if (!matchedStage) {
+        const clsNumMatch = clsRaw.match(/\b(?:class|std|standard)?\s*(\d{1,2})(?:st|nd|rd|th)?\b/i);
+        if (clsNumMatch) {
+          const n = parseInt(clsNumMatch[1], 10);
+          if (n >= 1 && n <= 12) {
+            matchedStage = ACADEMIC_STAGES.find(s => s.className === `Class ${n}`);
+          }
+        }
+      }
     }
 
     if (!matchedStage && gradeStr) {
-      const gLower = gradeStr.toLowerCase();
-      if (gLower.includes('12') || gLower.includes('12th')) {
-        matchedStage = ACADEMIC_STAGES.find(s => s.className === 'Class 12');
-      } else if (gLower.includes('11') || gLower.includes('11th')) {
-        matchedStage = ACADEMIC_STAGES.find(s => s.className === 'Class 11');
-      } else if (gLower.includes('10') || gLower.includes('10th')) {
-        matchedStage = ACADEMIC_STAGES.find(s => s.className === 'Class 10');
-      } else if (gLower.includes('9') || gLower.includes('9th')) {
-        matchedStage = ACADEMIC_STAGES.find(s => s.className === 'Class 9');
-      } else if (gLower.includes('8') || gLower.includes('8th')) {
-        matchedStage = ACADEMIC_STAGES.find(s => s.className === 'Class 8');
-      } else if (gLower.includes('7') || gLower.includes('7th')) {
-        matchedStage = ACADEMIC_STAGES.find(s => s.className === 'Class 7');
-      } else if (gLower.includes('6') || gLower.includes('6th')) {
-        matchedStage = ACADEMIC_STAGES.find(s => s.className === 'Class 6');
-      } else if (gLower.includes('5') || gLower.includes('5th')) {
-        matchedStage = ACADEMIC_STAGES.find(s => s.className === 'Class 5');
-      } else if (gLower.includes('4') || gLower.includes('4th')) {
-        matchedStage = ACADEMIC_STAGES.find(s => s.className === 'Class 4');
-      } else if (gLower.includes('3') || gLower.includes('3rd')) {
-        matchedStage = ACADEMIC_STAGES.find(s => s.className === 'Class 3');
-      } else if (gLower.includes('2') || gLower.includes('2nd')) {
-        matchedStage = ACADEMIC_STAGES.find(s => s.className === 'Class 2');
-      } else if (gLower.includes('1') || gLower.includes('1st')) {
-        matchedStage = ACADEMIC_STAGES.find(s => s.className === 'Class 1');
+      const cleanedGrade = gradeStr.replace(/\b(?:level|lvl|module|stage)\s*\d+\b/gi, '').trim();
+      const gradeClassMatch =
+        cleanedGrade.match(/\b(?:class|std|standard|grade)\s*(\d{1,2})(?:st|nd|rd|th)?\b/i) ||
+        cleanedGrade.match(/^(\d{1,2})(?:st|nd|rd|th)?$/i);
+      if (gradeClassMatch) {
+        const n = parseInt(gradeClassMatch[1], 10);
+        if (n >= 1 && n <= 12) {
+          matchedStage = ACADEMIC_STAGES.find(s => s.className === `Class ${n}`);
+        }
       }
     }
 
@@ -242,68 +247,7 @@ export default function AdminBranchStudentsPage({
     };
   };
 
-  const getStudentCategory = (student) => {
-    if (!student) return 'Branch';
-
-    const cat = String(student.admissionCategory || student.category || student.channel || '').trim().toLowerCase();
-
-    // 1. Direct explicit category check (highest priority)
-    if (cat === 'school') return 'School';
-    if (cat === 'academy' || cat === 'franchise') return 'Academy';
-    if (cat === 'branch' || cat === 'individual' || cat === 'direct') return 'Branch';
-
-    // 2. ID-based check
-    if (student.schoolId) return 'School';
-    if (student.franchiseId) return 'Academy';
-
-    // 3. Names and Institution checks
-    const fName = String(student.franchiseName || '').trim().toLowerCase();
-    if (fName && !fName.includes('regional branch') && !fName.endsWith(' branch')) {
-      return 'Academy';
-    }
-
-    const sName = String(student.schoolName || '').trim().toLowerCase();
-    const bName = String(student.branch || student.branchName || '').trim().toLowerCase();
-
-    // If schoolName is just the branch name (e.g. "Tenkasi Branch" or "Tenkasi"), it's NOT a school
-    const isSchoolNameJustBranch = sName && (
-      sName === bName || 
-      sName.includes('regional branch') || 
-      sName.endsWith(' branch') ||
-      (bName && (bName.includes(sName) || sName.includes(bName)))
-    );
-
-    if (sName && !isSchoolNameJustBranch) {
-      if (sName.includes('school') || sName.includes('matric') || sName.includes('vidyalaya') || sName.includes('cbse') || sName.includes('higher secondary')) {
-        return 'School';
-      }
-      if (sName.includes('academy') || sName.includes('studio') || sName.includes('tuition') || sName.includes('institute')) {
-        return 'Academy';
-      }
-    }
-
-    const inst = String(student.institution || '').trim().toLowerCase();
-    const isInstJustBranch = inst && (
-      inst === bName ||
-      inst.includes('regional branch') ||
-      inst.endsWith(' branch') ||
-      (bName && (bName.includes(inst) || inst.includes(bName)))
-    );
-
-    if (inst && !isInstJustBranch) {
-      if (inst.includes('school') || inst.includes('matric') || inst.includes('vidyalaya') || inst.includes('cbse') || inst.includes('higher secondary')) {
-        return 'School';
-      }
-      if (inst.includes('academy') || inst.includes('franchise') || inst.includes('studio') || inst.includes('tuition') || inst.includes('institute') || inst.includes('center') || inst.includes('centre')) {
-        return 'Academy';
-      }
-    }
-
-    if (cat.includes('school')) return 'School';
-    if (cat.includes('franchise') || cat.includes('academy')) return 'Academy';
-
-    return 'Branch';
-  };
+  const getStudentCategory = (student) => resolveStudentCategory(student);
 
   const getCategoryBadge = (student) => {
     const category = getStudentCategory(student);
@@ -319,24 +263,11 @@ export default function AdminBranchStudentsPage({
   // Filter students based on course, category, class, and level
   const filteredStudents = useMemo(() => {
     return (branchStudents || []).filter(isStudentUser).filter(student => {
-      // Course filter (matches official programs)
+      // Course filter (word-boundary safe matching)
       if (branchCourseFilter && branchCourseFilter !== 'All') {
-        const prog = [
-          student.program,
-          student.courseName,
-          student.course,
-          ...(Array.isArray(student.selectedCourses) ? student.selectedCourses.map(c => c?.courseName || c?.name) : []),
-          ...(Array.isArray(student.courses) ? student.courses.map(c => c?.courseName || c?.name) : [])
-        ].filter(Boolean).map(v => String(v).toLowerCase()).join(' ');
-
-        const selectedCourse = allCourses.find(c => c.value === branchCourseFilter);
-        const targetVal = branchCourseFilter.toLowerCase();
-        const keywords = selectedCourse?.keywords || [];
-        const matchesCourse =
-          prog.includes(targetVal) ||
-          keywords.some(kw => prog.includes(kw));
-
-        if (!matchesCourse) return false;
+        if (!matchesStudentCourseFilter(student, branchCourseFilter, allCourses)) {
+          return false;
+        }
       }
 
       // Category filter (Branch, Academy, School)
@@ -354,35 +285,22 @@ export default function AdminBranchStudentsPage({
 
       const acadCat = getStudentAcademicCategory(student);
 
-      // Class filter (matches class alone)
+      // Class filter (exact Class 1..Class 12 match)
       if (branchClassFilter && branchClassFilter !== 'All') {
-        if (acadCat.className !== branchClassFilter) {
-          const target = branchClassFilter.toLowerCase();
-          const cur = (acadCat.className || '').toLowerCase();
-          const matchesFallback =
-            (target.includes('4') && cur.includes('4')) ||
-            (target.includes('6') && cur.includes('6')) ||
-            (target.includes('8') && (cur.includes('8') || cur.includes('9') || cur.includes('10'))) ||
-            (target.includes('11') && (cur.includes('11') || cur.includes('12')));
-          if (!matchesFallback) {
-            return false;
-          }
+        if (acadCat.className.toLowerCase().trim() !== branchClassFilter.toLowerCase().trim()) {
+          return false;
         }
       }
 
-      // Level filter (Level 1 to Level 9)
+      // Level filter (Level 1 to Level 9 exact match)
       if (branchLevelFilter && branchLevelFilter !== 'All') {
-        const lf = branchLevelFilter.toLowerCase();
-        const targetNum = parseInt(lf.replace('level_', '').replace('level ', '').trim(), 10);
-        const targetStr = `level ${targetNum}`;
-        const sLevelStr = String(acadCat.level || student.grade || student.level || student.courseLevel || '').toLowerCase();
-        const numMatch = !isNaN(targetNum) && acadCat.levelNum === targetNum;
-        if (!numMatch && !sLevelStr.includes(targetStr)) return false;
+        const targetNum = parseInt(branchLevelFilter.toLowerCase().replace(/\D/g, ''), 10);
+        if (!isNaN(targetNum) && acadCat.levelNum !== targetNum) return false;
       }
 
       return true;
     });
-  }, [branchStudents, branchCourseFilter, branchCategoryFilter, branchClassFilter, branchLevelFilter]);
+  }, [branchStudents, branchCourseFilter, branchCategoryFilter, branchClassFilter, branchLevelFilter, allCourses]);
 
   // Handle select all for current view
   const onToggleSelectAll = () => {
