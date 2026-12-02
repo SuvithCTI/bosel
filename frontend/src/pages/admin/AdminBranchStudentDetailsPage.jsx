@@ -1577,27 +1577,6 @@ export default function AdminBranchStudentDetailsPage({
                                   {item.admissionNo || item.registerNumber || item.userId}
                                 </span>
                               </div>
-                              {/* Mobile Quick Action Buttons: Marksheet & Certificate right near profile pic */}
-                              <div className="sm:hidden flex items-center gap-1.5 mt-1.5" onClick={(e) => e.stopPropagation()}>
-                                <button
-                                  type="button"
-                                  onClick={() => handleSingleMarksheet(item)}
-                                  className="px-2 py-0.5 bg-[#0c234b] hover:bg-[#081d3d] active:scale-95 text-white text-[10px] font-black rounded-md inline-flex items-center gap-1 shadow-2xs cursor-pointer transition"
-                                  title="Print marksheet"
-                                >
-                                  <FileText className="w-2.5 h-2.5 text-amber-300" />
-                                  <span>Marksheet</span>
-                                </button>
-                                <button
-                                  type="button"
-                                  onClick={() => handleSingleCertificate(item)}
-                                  className="px-2 py-0.5 bg-[#0c234b] hover:bg-[#081d3d] active:scale-95 text-white text-[10px] font-black rounded-md inline-flex items-center gap-1 shadow-2xs cursor-pointer transition"
-                                  title="Print certificate"
-                                >
-                                  <Award className="w-2.5 h-2.5 text-sky-400" />
-                                  <span>Certificate</span>
-                                </button>
-                              </div>
                             </div>
                           </div>
                         </td>

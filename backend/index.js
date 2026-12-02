@@ -100,6 +100,21 @@ app.use('/api/certificates', certificateRoutes);
 app.use('/api/marksheets', marksheetRoutes);
 app.use('/api/upload', uploadRoutes);
 
+// Serve Frontend built assets (SPA fallback)
+const frontendDist = path.join(__dirname, '../frontend/dist');
+app.use(express.static(frontendDist));
+
+app.use((req, res, next) => {
+  if (req.method !== 'GET') return next();
+  if (req.path.startsWith('/api') || req.path.startsWith('/uploads')) {
+    return next();
+  }
+  const indexPath = path.join(frontendDist, 'index.html');
+  res.sendFile(indexPath, (err) => {
+    if (err) next();
+  });
+});
+
 // Global Error Handler
 app.use((err, req, res, _next) => {
   console.error('[Server Error]:', err.message);
