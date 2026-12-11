@@ -956,3 +956,123 @@ export const saveBranchCustomSignature = (branchName, dataUrl) => {
     console.warn('Failed to save branch custom signature:', e);
   }
 };
+
+/**
+ * Resolves a student's admission channel category ('Branch' | 'Academy' | 'School').
+ * Infers from school/franchise IDs, names, and institution even when backend DB records
+ * lack an explicit admissionCategory field or defaulted it to 'Branch'.
+ */
+export const resolveStudentCategory = (student, knownSchools = []) => {
+  if (!student) return 'Branch';
+
+  const bName = String(student.branch || student.branchName || '').trim().toLowerCase();
+  const bClean = bName.replace(/\s*(regional\s+)?branch\b/g, '').trim();
+
+  const isJustBranch = (rawName) => {
+    const n = String(rawName || '').trim().toLowerCase();
+    if (!n) return true;
+    if (n === bName || n === bClean) return true;
+    if (n.includes('regional branch') || n.endsWith(' branch')) return true;
+    if (bClean && (n === `${bClean} branch` || n === `${bClean} regional branch`)) return true;
+    return false;
+  };
+
+  if (student.schoolId) return 'School';
+  if (student.franchiseId) return 'Academy';
+
+  const fName = String(student.franchiseName || '').trim();
+  if (fName && !isJustBranch(fName)) {
+    return 'Academy';
+  }
+
+  const cat = String(student.admissionCategory || student.category || student.channel || '').trim().toLowerCase();
+  if (cat === 'school') return 'School';
+  if (cat === 'academy' || cat === 'franchise') return 'Academy';
+
+  const ACADEMY_RE = /\b(academy|franchise|studio|tuition|institute|coaching|center|centre)\b/i;
+  const SCHOOL_RE = /\b(school|matric|matriculation|vidyalaya|vidhyasalai|vidhya|cbse|higher\s*secondary|hr\.?\s*sec|nursery|primary|convent|middle\s*school|high\s*school|public\s*school)\b/i;
+
+  const sName = String(student.schoolName || '').trim();
+  if (sName && !isJustBranch(sName)) {
+    if (ACADEMY_RE.test(sName)) return 'Academy';
+    if (SCHOOL_RE.test(sName)) return 'School';
+  }
+
+  const inst = String(student.institution || '').trim();
+  if (inst && !isJustBranch(inst)) {
+    if (ACADEMY_RE.test(inst)) return 'Academy';
+    if (SCHOOL_RE.test(inst)) return 'School';
+
+    // Check against configured schools / franchises in state or localStorage
+    const instLower = inst.toLowerCase();
+    try {
+      let schools = Array.isArray(knownSchools) ? knownSchools : [];
+      if (schools.length === 0 && typeof window !== 'undefined') {
+        const raw = localStorage.getItem('bsel_schools_list') || localStorage.getItem('bsel_partner_schools');
+        if (raw) schools = JSON.parse(raw);
+      }
+      if (Array.isArray(schools)) {
+        const matchedSchool = schools.find((s) => s?.name && s.name.trim().toLowerCase() === instLower);
+        if (matchedSchool) {
+          const st = String(matchedSchool.status || '').toLowerCase();
+          return st.includes('franchise') ? 'Academy' : 'School';
+        }
+      }
+      if (typeof window !== 'undefined') {
+        const rawFc = localStorage.getItem('bsel_franchises_list');
+        const franchises = rawFc ? JSON.parse(rawFc) : [];
+        if (Array.isArray(franchises) && franchises.some((f) => f?.name && f.name.trim().toLowerCase() === instLower)) {
+          return 'Academy';
+        }
+      }
+    } catch {}
+  }
+
+  if (cat.includes('school')) return 'School';
+  if (cat.includes('franchise') || cat.includes('academy')) return 'Academy';
+  if (cat === 'branch' || cat === 'individual' || cat === 'direct') return 'Branch';
+
+  return 'Branch';
+};
+
+/**
+ * Word-boundary safe course matcher so keywords like 'art' never match 'ARTIFICIAL'
+ * and 'ai' matches 'AI & Digital Skills' without matching 'PAINTING'.
+ */
+export const matchesStudentCourseFilter = (student, courseFilter, courseOptions = []) => {
+  if (!courseFilter || courseFilter === 'All') return true;
+
+  const texts = [
+    student?.courseName,
+    student?.program,
+    student?.course,
+    ...(Array.isArray(student?.selectedCourses) ? student.selectedCourses.map((c) => c?.courseName || c?.name) : []),
+    ...(Array.isArray(student?.courses) ? student.courses.map((c) => c?.courseName || c?.name) : []),
+  ]
+    .filter(Boolean)
+    .map((v) => String(v).trim().toLowerCase())
+    .filter(Boolean);
+
+  if (texts.length === 0) return false;
+
+  const targetLower = String(courseFilter).trim().toLowerCase();
+  if (texts.some((t) => t === targetLower || t.includes(targetLower))) {
+    return true;
+  }
+
+  const selectedObj = Array.isArray(courseOptions)
+    ? courseOptions.find((c) => c?.value === courseFilter)
+    : null;
+
+  if (selectedObj && Array.isArray(selectedObj.keywords) && selectedObj.keywords.length > 0) {
+    return selectedObj.keywords.some((kw) => {
+      const k = String(kw || '').trim().toLowerCase();
+      if (!k) return false;
+      const escaped = k.replace(/[.*+?^${}()|[\]\\]/g, '\\$&');
+      const re = new RegExp(`\\b${escaped}\\b`, 'i');
+      return texts.some((t) => re.test(t));
+    });
+  }
+
+  return false;
+};

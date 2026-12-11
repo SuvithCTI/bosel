@@ -46,21 +46,13 @@ import {
   generateCertificateNo,
   getCourseSubjectTitle,
   readStudentCustomHeader,
-  readStudentCustomSignature
+  readStudentCustomSignature,
+  resolveStudentCategory
 } from '../../utils/studentDataHelpers';
 import { ACADEMIC_STAGES, getAcademicStageFromAge } from '../../utils/academicStages';
 
 function getStudentCategory(student) {
-  if (!student) return 'Branch';
-  const cat = String(student.admissionCategory || student.category || student.channel || '').trim().toLowerCase();
-  if (cat === 'school') return 'School';
-  if (cat === 'academy' || cat === 'franchise') return 'Academy';
-  if (cat === 'branch' || cat === 'individual' || cat === 'direct') return 'Branch';
-  if (student.schoolId) return 'School';
-  if (student.franchiseId) return 'Academy';
-  if (cat.includes('school')) return 'School';
-  if (cat.includes('franchise') || cat.includes('academy')) return 'Academy';
-  return 'Branch';
+  return resolveStudentCategory(student);
 }
 
 function getCategoryBadge(student) {
@@ -100,7 +92,7 @@ function getStudentAcademicCategory(student) {
     student.program
   ].filter(Boolean).join(' ');
 
-  const levelMatch = rawToCheck.match(/(?:Level|Lvl|L|Module|Stage)\s*(\d+)/i);
+  const levelMatch = rawToCheck.match(/\b(?:Level|Lvl|L|Module|Stage)\s*(\d+)\b/i);
   if (levelMatch) {
     levelNum = parseInt(levelMatch[1], 10);
     level = `Level ${levelNum}`;
@@ -117,7 +109,7 @@ function getStudentAcademicCategory(student) {
     if (!matchedStage) {
       const stLower = student.studentStage.toLowerCase();
       for (let i = 12; i >= 1; i--) {
-        if (stLower.includes(`class ${i}`)) {
+        if (new RegExp(`\\bclass\\s*${i}\\b`, 'i').test(stLower)) {
           matchedStage = ACADEMIC_STAGES.find(s => s.className === `Class ${i}`);
           if (matchedStage) break;
         }
@@ -126,16 +118,29 @@ function getStudentAcademicCategory(student) {
   }
 
   if (!matchedStage && (student.studentClass || student.standard || student.className)) {
-    const cls = (student.studentClass || student.standard || student.className).toLowerCase();
-    matchedStage = ACADEMIC_STAGES.find(s => s.className?.toLowerCase() === cls || s.stage?.toLowerCase().includes(cls));
+    const clsRaw = String(student.studentClass || student.standard || student.className).trim();
+    const clsLower = clsRaw.toLowerCase();
+    matchedStage = ACADEMIC_STAGES.find(s => s.className?.toLowerCase() === clsLower);
+    if (!matchedStage) {
+      const clsNumMatch = clsRaw.match(/\b(?:class|std|standard)?\s*(\d{1,2})(?:st|nd|rd|th)?\b/i);
+      if (clsNumMatch) {
+        const n = parseInt(clsNumMatch[1], 10);
+        if (n >= 1 && n <= 12) {
+          matchedStage = ACADEMIC_STAGES.find(s => s.className === `Class ${n}`);
+        }
+      }
+    }
   }
 
   if (!matchedStage && gradeStr) {
-    const gLower = gradeStr.toLowerCase();
-    for (let i = 12; i >= 1; i--) {
-      if (gLower.includes(String(i))) {
-        matchedStage = ACADEMIC_STAGES.find(s => s.className === `Class ${i}`);
-        if (matchedStage) break;
+    const cleanedGrade = gradeStr.replace(/\b(?:level|lvl|module|stage)\s*\d+\b/gi, '').trim();
+    const gradeClassMatch =
+      cleanedGrade.match(/\b(?:class|std|standard|grade)\s*(\d{1,2})(?:st|nd|rd|th)?\b/i) ||
+      cleanedGrade.match(/^(\d{1,2})(?:st|nd|rd|th)?$/i);
+    if (gradeClassMatch) {
+      const n = parseInt(gradeClassMatch[1], 10);
+      if (n >= 1 && n <= 12) {
+        matchedStage = ACADEMIC_STAGES.find(s => s.className === `Class ${n}`);
       }
     }
   }

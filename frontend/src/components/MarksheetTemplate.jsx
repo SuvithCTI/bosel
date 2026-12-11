@@ -96,6 +96,11 @@ const REMARK_STAR = { cx: 65, cy: 884, r: 9 };
 const REMARK_TEXT_X = 82;
 const REMARK_TEXT_Y = 889;
 
+// Usable width for the remark quote: from the text start to the box's right edge, minus padding
+const REMARK_TEXT_MAX_WIDTH = REMARK_BOX.x + REMARK_BOX.w - REMARK_TEXT_X - 10;
+const REMARK_BASE_SIZE = 16;
+const REMARK_MIN_SIZE = 11;
+
 // Date of issue box (right block)
 const DATE_BOX = { x: RIGHT_BLOCK_X, y: 852, w: RIGHT_BLOCK_W, h: 48 };
 const DATE_TAB = { x: RIGHT_BLOCK_X + 5, y: 852, w: RIGHT_BLOCK_W - 10, h: 18 };
@@ -108,6 +113,21 @@ const FRAME_GOLD = { x: 22, y: 22, w: 680, h: 980 };
 const SUBJECT_BAND = { x: TABLE_LEFT, y: TABLE_TOP, w: TABLE_WIDTH, h: 37 };
 const TOTALS_BAND = { x: LEFT_BLOCK_X, y: 766, w: LEFT_BLOCK_W, h: 30 };
 const GRADE_BAND = { x: RIGHT_BLOCK_X, y: 763, w: RIGHT_BLOCK_W, h: 35 };
+
+let remarkMeasureCtx = null;
+
+// Shrinks the remark font only when the quote would run past the Remarks box
+const fitRemarkSize = (text) => {
+  if (typeof document === 'undefined') return REMARK_BASE_SIZE;
+  const str = `\u201C${String(text || '')}\u201D`;
+  if (!remarkMeasureCtx) remarkMeasureCtx = document.createElement('canvas').getContext('2d');
+  remarkMeasureCtx.font = `italic bold 100px ${SERIF}`;
+  const widthAt100 = remarkMeasureCtx.measureText(str).width;
+  const widthAtBase = (widthAt100 / 100) * REMARK_BASE_SIZE;
+  if (widthAtBase <= REMARK_TEXT_MAX_WIDTH) return REMARK_BASE_SIZE;
+  const fitted = (REMARK_TEXT_MAX_WIDTH / widthAt100) * 100;
+  return Math.max(REMARK_MIN_SIZE, Math.floor(fitted * 10) / 10);
+};
 
 // Measures real text width in the browser so the fit is accurate
 let measureCtx = null;
@@ -716,9 +736,9 @@ export default function MarksheetTemplate({
         const total = isEntered && sub.marks !== null && sub.marks !== undefined ? `${Math.round(Number(sub.marks))}%` : '-';
         return (
           <g key={sub.id || i} fontFamily={SERIF} fontWeight="bold" fill={NAVY}>
-            <text x={colCenters[1] - 80} y={cy + 4} fontSize="12" fill={NAVY}>
-              {sub.name}
-            </text>
+           <text x={TABLE_COLS[1] + 10} y={cy + 4} textAnchor="start" fontSize="12" fill={NAVY}>
+  {sub.name}
+</text>
             <text x={colCenters[2]} y={cy + 4} textAnchor="middle" fontSize="12" fill={NAVY}>
               60
             </text>
@@ -824,7 +844,7 @@ export default function MarksheetTemplate({
           fontFamily={SERIF}
           fontStyle="italic"
           fontWeight="bold"
-          fontSize="16"
+          fontSize={fitRemarkSize(remark)}
           fill={NAVY}
         >
           {`\u201C${remark}\u201D`}

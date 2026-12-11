@@ -4,13 +4,8 @@
   "version": "0.0.0",
   "scripts": {
     "dev": "npm --prefix frontend run dev",
-    "build": "npm --prefix frontend run build",
-    "lint": "npm --prefix frontend run lint",
-    "preview": "npm --prefix frontend run preview",
-    "server": "npm --prefix backend run start",
-    "server:dev": "npm --prefix backend run dev",
-    "dev:all": "npx --prefix frontend concurrently -n \"API,VITE\" -c \"blue,green\" \"npm run server:dev\" \"npm run dev\"",
-    "start": "npm --prefix backend run start",
+    "build": "npm --prefix backend install && npm --prefix frontend install && npm --prefix frontend run build",
+    "start": "node backend/index.js",
     "install:all": "npm --prefix frontend install && npm --prefix backend install"
   },
   "dependencies": {
