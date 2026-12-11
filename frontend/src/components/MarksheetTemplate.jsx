@@ -716,9 +716,9 @@ export default function MarksheetTemplate({
         const total = isEntered && sub.marks !== null && sub.marks !== undefined ? `${Math.round(Number(sub.marks))}%` : '-';
         return (
           <g key={sub.id || i} fontFamily={SERIF} fontWeight="bold" fill={NAVY}>
-            <text x={colCenters[1] - 80} y={cy + 4} fontSize="12" fill={NAVY}>
-              {sub.name}
-            </text>
+           <text x={TABLE_COLS[1] + 10} y={cy + 4} textAnchor="start" fontSize="12" fill={NAVY}>
+  {sub.name}
+</text>
             <text x={colCenters[2]} y={cy + 4} textAnchor="middle" fontSize="12" fill={NAVY}>
               60
             </text>
