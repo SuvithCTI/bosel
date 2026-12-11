@@ -433,6 +433,7 @@ export default function CertificateVerificationPage({ setActivePage }) {
   const registrationNo = (currentStudent.registrationNo || currentStudent.certificateNo || 'BSEL-2026-8942').toUpperCase();
   const parentName = resolveParentName(studentName, registrationNo, currentStudent.parentName);
   const displayCourse = currentStudent.courseName || 'Advanced Abacus & Mental Arithmetic';
+  const displayLevel = (currentStudent.level || 'Level 1').trim().replace(/^[:\s-]+/, '').trim() || 'Level 1';
   const { score: totalScore, grade: finalGrade, percentage: scorePercentage } = resolveScoreAndGrade(
     studentName,
     registrationNo,
@@ -606,6 +607,11 @@ export default function CertificateVerificationPage({ setActivePage }) {
             <div className="bg-[#0b1532] border border-[#182852] rounded-xl p-2.5">
               <div className="text-slate-400 font-medium text-[10.5px]">Course Name:</div>
               <div className="text-white font-bold mt-0.5">{displayCourse}</div>
+            </div>
+
+            <div className="bg-[#0b1532] border border-[#182852] rounded-xl p-2.5">
+              <div className="text-slate-400 font-medium text-[10.5px]">Level:</div>
+              <div className="text-white font-bold mt-0.5">{displayLevel}</div>
             </div>
 
             <div className="bg-[#0b1532] border border-[#182852] rounded-xl p-2.5">

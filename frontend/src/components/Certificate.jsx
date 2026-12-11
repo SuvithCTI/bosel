@@ -1104,16 +1104,16 @@ export default function Certificate({
 
               <label className="flex flex-col gap-1">
                 <span className="text-[11px] font-semibold text-slate-300 flex justify-between">
-                  <span>Line 2: Subtitle / Division <span className="text-amber-400 font-bold">(Max 22)</span></span>
-                  <span className="text-amber-400 font-bold">{(headerSubtitle || '').length}/22</span>
+                  <span>Line 2: Subtitle / Division <span className="text-amber-400 font-bold">(Max 25)</span></span>
+                  <span className="text-amber-400 font-bold">{(headerSubtitle || '').length}/25</span>
                 </span>
                 <input
                   type="text"
                   value={headerSubtitle}
-                  maxLength={22}
+                  maxLength={25}
                   placeholder="e.g. VISION FOUNDATION"
                   onChange={(e) => {
-                    const val = e.target.value.slice(0, 22);
+                    const val = e.target.value.slice(0, 25);
                     setHeaderSubtitle(val);
                     saveHeader({ subtitle: val });
                   }}
@@ -1466,11 +1466,11 @@ export default function Certificate({
                 textAnchor="end"
                 fontFamily="'Cinzel', 'Outfit', 'Plus Jakarta Sans', Georgia, 'Times New Roman', serif"
                 fontWeight="800"
-                fontSize={(headerSubtitle || '').length > 18 ? "12" : "13.5"}
+                fontSize={(headerSubtitle || '').length > 22 ? "10.5" : (headerSubtitle || '').length > 18 ? "12" : "13.5"}
                 fill={NAVY}
-                letterSpacing={(headerSubtitle || '').length > 18 ? "2.2" : "3.2"}
+                letterSpacing={(headerSubtitle || '').length > 22 ? "1.3" : (headerSubtitle || '').length > 18 ? "2.2" : "3.2"}
               >
-                {(headerSubtitle || '').slice(0, 22).toUpperCase()}
+                {(headerSubtitle || '').slice(0, 25).toUpperCase()}
               </text>
             )}
 
@@ -1754,7 +1754,7 @@ export default function Certificate({
             y="282"
             textAnchor="middle"
             fontFamily="Georgia, serif"
-            fontStyle="italic"
+            fontStyle="normal"
             fontWeight="700"
             fontSize={effectiveStudentName && effectiveStudentName.length > 22 ? (effectiveStudentName.length > 30 ? '19' : '21') : '24'}
             fill="#000000"
@@ -1799,7 +1799,7 @@ export default function Certificate({
 
           <polygon points="432,375 447,361 577,361 592,375 577,389 447,389" fill="#fff" stroke={GOLD} strokeWidth="1.8" />
 
-          <text x="512" y="379.5" textAnchor="middle" fontFamily="'Cinzel', Georgia, serif" fontWeight="800" fontSize="12" letterSpacing="2" fill={NAVY}>
+          <text x="512" y="379.5" textAnchor="middle" fontFamily="'Cinzel', Georgia, serif" fontWeight="800" fontSize="12" letterSpacing="2" fill="#000000">
 
             {cleanLevel.toUpperCase()}
 
