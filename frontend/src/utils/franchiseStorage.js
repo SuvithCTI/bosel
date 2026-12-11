@@ -287,7 +287,7 @@ export const addStoredFranchise = (franchiseData) => {
     id,
     name: franchiseData.name || 'New Authorized Franchise',
     schoolName: (franchiseData.schoolName || franchiseData.name || 'B★SEL CENTRE').slice(0, 16).toUpperCase(),
-    subtitle: (franchiseData.subtitle || 'VISION FOUNDATION').slice(0, 22).toUpperCase(),
+    subtitle: (franchiseData.subtitle || 'VISION FOUNDATION').slice(0, 25).toUpperCase(),
     motto: (franchiseData.motto || 'EDUCATION • EMPOWERMENT • EXCELLENCE').slice(0, 30).toUpperCase(),
     logo: franchiseData.logo || null,
     signature: franchiseData.signature || null,
@@ -340,7 +340,7 @@ export const saveFranchiseBranding = (franchiseId, brandingData) => {
 
   const targetFc = current[index];
   const updatedSchoolName = (brandingData.schoolName !== undefined ? brandingData.schoolName : (targetFc.schoolName || targetFc.name)).slice(0, 16).toUpperCase();
-  const updatedSubtitle = (brandingData.subtitle !== undefined ? brandingData.subtitle : (targetFc.subtitle || 'VISION FOUNDATION')).slice(0, 22).toUpperCase();
+  const updatedSubtitle = (brandingData.subtitle !== undefined ? brandingData.subtitle : (targetFc.subtitle || 'VISION FOUNDATION')).slice(0, 25).toUpperCase();
   const updatedMotto = (brandingData.motto !== undefined ? brandingData.motto : (targetFc.motto || 'EDUCATION • EMPOWERMENT • EXCELLENCE')).slice(0, 30).toUpperCase();
   const updatedLogo = brandingData.logo !== undefined ? brandingData.logo : (targetFc.logo || null);
   const updatedSignature = brandingData.signature !== undefined ? brandingData.signature : (targetFc.signature || null);

@@ -76,7 +76,8 @@ router.get('/file/*key', async (req, res) => {
 
     const rawKey = Array.isArray(rawParam) ? rawParam.join('/') : String(rawParam);
     const key = rawKey
-      .replace(/^https?:\/\/[^/]+\.s3\.[^/]+\.amazonaws\.com\//i, '')
+      .replace(/^https?:\/\/[^/]+\.s3(?:[.-][^/]+)?\.amazonaws\.com\//i, '')
+      .split('?')[0]
       .replace(/^\/+/, '');
 
     // 1. Try S3 if configured
@@ -115,7 +116,8 @@ router.get('/view', async (req, res) => {
       return res.status(400).send('Missing url or key query parameter');
     }
     const key = rawKey
-      .replace(/^https?:\/\/[^/]+\.s3\.[^/]+\.amazonaws\.com\//i, '')
+      .replace(/^https?:\/\/[^/]+\.s3(?:[.-][^/]+)?\.amazonaws\.com\//i, '')
+      .split('?')[0]
       .replace(/^\/+/, '');
 
     if (isCloudStorageReady()) {

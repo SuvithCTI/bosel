@@ -1,4 +1,5 @@
-import React from 'react';
+import React, { useState, useEffect } from 'react';
+import { sanitizePhotoUrl, getProxiedUploadUrl } from '../utils/studentDataHelpers';
 import bselLogo from '../assets/bsel_logo.png';
 import centerSeal from '../assets/cert_center_gold_emblem.png';
 import msmeLogo from '../assets/msme-logo.png';
@@ -246,6 +247,20 @@ export default function MarksheetTemplate({
     summary?.hasSavedMarks ||
     (subjects && subjects.some((s) => s.hasEnteredMarks || (s.marks !== null && s.marks !== undefined && s.marks !== '' && Number(s.marks) > 0)))
   );
+
+  const normalizedPhotoUrl = sanitizePhotoUrl(photoUrl);
+  const [photoLoadStage, setPhotoLoadStage] = useState('direct');
+  useEffect(() => {
+    setPhotoLoadStage('direct');
+  }, [normalizedPhotoUrl]);
+
+  const activePhotoUrl = normalizedPhotoUrl
+    ? photoLoadStage === 'direct'
+      ? normalizedPhotoUrl
+      : photoLoadStage === 'proxy'
+        ? getProxiedUploadUrl(normalizedPhotoUrl)
+        : null
+    : null;
 
   const colCenters = TABLE_COLS.slice(0, -1).map((x, i) => (x + TABLE_COLS[i + 1]) / 2);
 
@@ -598,16 +613,21 @@ export default function MarksheetTemplate({
       {/* Photo frame */}
       <rect x="551" y="228" width="113" height="130" fill="#ffffff" stroke={GOLD} strokeWidth="3" />
       <rect x="556" y="233" width="103" height="120" fill="#ffffff" stroke={NAVY} strokeWidth="2" />
-      {photoUrl ? (
+      {activePhotoUrl ? (
         <image
-          href={photoUrl}
-          xlinkHref={photoUrl}
+          href={activePhotoUrl}
+          xlinkHref={activePhotoUrl}
           x="557"
           y="234"
           width="101"
           height="118"
           preserveAspectRatio="xMidYMid slice"
-          crossOrigin="anonymous"
+          onError={() => {
+            setPhotoLoadStage((prev) => {
+              if (prev === 'direct' && getProxiedUploadUrl(normalizedPhotoUrl)) return 'proxy';
+              return 'none';
+            });
+          }}
         />
       ) : (
         <g>

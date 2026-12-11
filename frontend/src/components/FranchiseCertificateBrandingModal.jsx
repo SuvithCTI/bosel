@@ -31,7 +31,7 @@ export default function FranchiseCertificateBrandingModal({
               getFranchiseBranding(fc.code);
     return {
       schoolName: (b?.schoolName || fc.schoolName || fc.name || 'TENKASI BRANCH').slice(0, 16).toUpperCase(),
-      subtitle: (b?.subtitle || fc.subtitle || 'VISION FOUNDATION').slice(0, 22).toUpperCase(),
+      subtitle: (b?.subtitle || fc.subtitle || 'VISION FOUNDATION').slice(0, 25).toUpperCase(),
       motto: (b?.motto || fc.motto || 'EDUCATION • EMPOWERMENT • EXCELLENCE').slice(0, 30).toUpperCase(),
       logo: (b?.logo !== undefined && b?.logo !== null && b?.logo !== '') ? b.logo : (fc.logo || null),
       signature: (b?.signature !== undefined && b?.signature !== null && b?.signature !== '') 
@@ -249,17 +249,17 @@ export default function FranchiseCertificateBrandingModal({
               </div>
             </label>
 
-            {/* Line 2: Subtitle / Division (Max 22) */}
+            {/* Line 2: Subtitle / Division (Max 25) */}
             <label className="flex flex-col gap-1.5">
               <span className="text-[11px] font-bold text-slate-700">
-                Line 2: Subtitle / Division <span className="text-amber-700 font-bold">(Max 22)</span>
+                Line 2: Subtitle / Division <span className="text-amber-700 font-bold">(Max 25)</span>
               </span>
               <input
                 type="text"
                 value={headerSubtitle}
-                maxLength={22}
+                maxLength={25}
                 onChange={(e) => {
-                  setHeaderSubtitle(e.target.value.toUpperCase());
+                  setHeaderSubtitle(e.target.value.slice(0, 25).toUpperCase());
                   setIsSaved(false);
                 }}
                 placeholder="e.g. VISION FOUNDATION"
@@ -267,8 +267,8 @@ export default function FranchiseCertificateBrandingModal({
               />
               <div className="flex justify-between items-center text-[10px] text-slate-500">
                 <span>Trust / Division line</span>
-                <span className={headerSubtitle.length >= 22 ? 'text-amber-700 font-bold' : ''}>
-                  {headerSubtitle.length}/22
+                <span className={headerSubtitle.length >= 25 ? 'text-amber-700 font-bold' : ''}>
+                  {headerSubtitle.length}/25
                 </span>
               </div>
             </label>

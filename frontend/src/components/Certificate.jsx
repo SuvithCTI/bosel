@@ -16,6 +16,9 @@ import {
   saveStudentCustomSignature,
   SAMPLE_STUDENT_PHOTOS,
   getStudentPhotoUrl,
+  sanitizePhotoUrl,
+  isValidPhotoUrl,
+  getProxiedUploadUrl,
   resolveStudentGrade,
 } from '../utils/studentDataHelpers';
 
@@ -667,15 +670,14 @@ export default function Certificate({
   // Resolve consistent student photo
   const displayPhoto = React.useMemo(() => {
     const isRealPhoto = (raw) => {
-      if (!raw || typeof raw !== 'string') return false;
-      const clean = raw.trim();
+      const clean = sanitizePhotoUrl(raw);
       if (!clean) return false;
       if (SAMPLE_STUDENT_PHOTOS.includes(clean)) return false;
-      return clean.startsWith('data:') || clean.startsWith('http') || clean.startsWith('/') || clean.startsWith('blob:');
+      return isValidPhotoUrl(clean);
     };
 
     // 1. Direct photo provided in props (if real uploaded photo)
-    if (isRealPhoto(studentPhoto)) return studentPhoto;
+    if (isRealPhoto(studentPhoto)) return sanitizePhotoUrl(studentPhoto);
 
     // 2. Direct photo on student object (if real uploaded photo)
     const direct =
@@ -688,7 +690,7 @@ export default function Certificate({
       student?.image ||
       student?.profilePhoto ||
       student?.student_photo;
-    if (isRealPhoto(direct)) return direct;
+    if (isRealPhoto(direct)) return sanitizePhotoUrl(direct);
 
     // 3. Resolve from persistent DB / localStorage / cache by student identity
     const resolvedFromDb = getStudentPhotoUrl(student || {
@@ -698,11 +700,12 @@ export default function Certificate({
       registerNumber: registrationNo,
       admissionNo: registrationNo
     });
-    if (isRealPhoto(resolvedFromDb)) return resolvedFromDb;
+    if (isRealPhoto(resolvedFromDb)) return sanitizePhotoUrl(resolvedFromDb);
 
-    // 4. If explicit studentPhoto prop was provided (even sample), respect it
-    if (studentPhoto) return studentPhoto;
-    if (resolvedFromDb) return resolvedFromDb;
+    // 4. If explicit studentPhoto prop was provided (even sample), respect it if valid
+    const cleanPropPhoto = sanitizePhotoUrl(studentPhoto);
+    if (cleanPropPhoto && isValidPhotoUrl(cleanPropPhoto)) return cleanPropPhoto;
+    if (resolvedFromDb && isValidPhotoUrl(resolvedFromDb)) return resolvedFromDb;
 
     // 5. Fallback sample photos
     const sLow = String(studentName || '').toLowerCase();
@@ -717,6 +720,18 @@ export default function Certificate({
     }
     return SAMPLE_STUDENT_PHOTOS[0];
   }, [studentPhoto, student, studentName, registrationNo]);
+
+  const [photoLoadStage, setPhotoLoadStage] = useState('direct');
+  useEffect(() => {
+    setPhotoLoadStage('direct');
+  }, [displayPhoto]);
+
+  const activePhotoHref = React.useMemo(() => {
+    if (!displayPhoto) return null;
+    if (photoLoadStage === 'direct') return displayPhoto;
+    if (photoLoadStage === 'proxy') return getProxiedUploadUrl(displayPhoto);
+    return null;
+  }, [displayPhoto, photoLoadStage]);
 
   const resolvedBranch = React.useMemo(() => {
     return resolveBranchDetails(student || { centreName, centreCode, centreAddress }, {
@@ -1637,17 +1652,30 @@ export default function Certificate({
 
             <rect x="46" y="246" width="102" height="116" fill="#fbf9f2" stroke={NAVY} strokeWidth="2.5" />
 
-            {displayPhoto && (
+            {activePhotoHref ? (
               <image
-                href={displayPhoto}
-                xlinkHref={displayPhoto}
+                href={activePhotoHref}
+                xlinkHref={activePhotoHref}
                 x="46"
                 y="246"
                 width="102"
                 height="116"
                 preserveAspectRatio="xMidYMid slice"
-                crossOrigin="anonymous"
+                onError={() => {
+                  setPhotoLoadStage((prev) => {
+                    if (prev === 'direct' && getProxiedUploadUrl(displayPhoto)) return 'proxy';
+                    return 'none';
+                  });
+                }}
               />
+            ) : (
+              <g>
+                <circle cx="97" cy="288" r="18" fill="#cbd5e1" />
+                <path d="M67 346 C67 322, 127 322, 127 346" fill="#cbd5e1" />
+                <text x="97" y="357" textAnchor="middle" fontFamily="Arial, sans-serif" fontWeight="700" fontSize="7" fill="#64748b">
+                  STUDENT PHOTO
+                </text>
+              </g>
             )}
 
           </g>

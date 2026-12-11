@@ -1,5 +1,6 @@
 import html2canvas from 'html2canvas-pro';
 import { jsPDF } from 'jspdf';
+import { getProxiedUploadUrl } from './studentDataHelpers';
 
 /**
  * Triggers a direct file download for a generated jsPDF instance.
@@ -63,25 +64,32 @@ export const svgElementToCanvas = async (svgEl, scale = 3) => {
       const href = img.getAttribute('href') || img.getAttribute('xlink:href');
       if (href && !href.startsWith('data:')) {
         let converted = false;
-        // Method A: Fetch as Blob and convert via FileReader (no canvas tainting)
-        try {
-          const resp = await fetch(href);
-          if (resp.ok) {
-            const blob = await resp.blob();
-            const dataUrl = await new Promise((resolve) => {
-              const reader = new FileReader();
-              reader.onloadend = () => resolve(reader.result);
-              reader.onerror = () => resolve(null);
-              reader.readAsDataURL(blob);
-            });
-            if (dataUrl && typeof dataUrl === 'string' && dataUrl.startsWith('data:')) {
-              img.setAttribute('href', dataUrl);
-              img.setAttribute('xlink:href', dataUrl);
-              converted = true;
+        // Method A: Fetch as Blob (direct first, then same-origin proxy for S3/CORS) and convert via FileReader
+        const fetchCandidates = [href];
+        const proxied = getProxiedUploadUrl(href);
+        if (proxied && proxied !== href) fetchCandidates.push(proxied);
+
+        for (const fetchSrc of fetchCandidates) {
+          try {
+            const resp = await fetch(fetchSrc);
+            if (resp.ok) {
+              const blob = await resp.blob();
+              const dataUrl = await new Promise((resolve) => {
+                const reader = new FileReader();
+                reader.onloadend = () => resolve(reader.result);
+                reader.onerror = () => resolve(null);
+                reader.readAsDataURL(blob);
+              });
+              if (dataUrl && typeof dataUrl === 'string' && dataUrl.startsWith('data:')) {
+                img.setAttribute('href', dataUrl);
+                img.setAttribute('xlink:href', dataUrl);
+                converted = true;
+                break;
+              }
             }
+          } catch {
+            // Try next candidate
           }
-        } catch {
-          // Ignore and try fallback
         }
 
         // Method B: Image element drawing into offscreen canvas

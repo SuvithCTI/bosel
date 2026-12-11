@@ -335,7 +335,7 @@ export const addStoredSchool = (schoolData) => {
     code: schoolData.code || `BSEL-SCH-${idNumber}`,
     name: schoolData.name || 'New Affiliated Partner School',
     schoolName: (schoolData.schoolName || schoolData.name || 'B★SEL SCHOOL').slice(0, 16).toUpperCase(),
-    subtitle: (schoolData.subtitle || 'VISION FOUNDATION').slice(0, 22).toUpperCase(),
+    subtitle: (schoolData.subtitle || 'VISION FOUNDATION').slice(0, 25).toUpperCase(),
     motto: (schoolData.motto || 'EDUCATION • EMPOWERMENT • EXCELLENCE').slice(0, 30).toUpperCase(),
     logo: schoolData.logo || null,
     signature: schoolData.signature || null,
@@ -388,7 +388,7 @@ export const saveSchoolBranding = (schoolId, brandingData) => {
 
   const targetSch = current[index];
   const updatedSchoolName = (brandingData.schoolName !== undefined ? brandingData.schoolName : (targetSch.schoolName || targetSch.name)).slice(0, 16).toUpperCase();
-  const updatedSubtitle = (brandingData.subtitle !== undefined ? brandingData.subtitle : (targetSch.subtitle || 'VISION FOUNDATION')).slice(0, 22).toUpperCase();
+  const updatedSubtitle = (brandingData.subtitle !== undefined ? brandingData.subtitle : (targetSch.subtitle || 'VISION FOUNDATION')).slice(0, 25).toUpperCase();
   const updatedMotto = (brandingData.motto !== undefined ? brandingData.motto : (targetSch.motto || 'EDUCATION • EMPOWERMENT • EXCELLENCE')).slice(0, 30).toUpperCase();
   const updatedLogo = brandingData.logo !== undefined ? brandingData.logo : (targetSch.logo || null);
   const updatedSignature = brandingData.signature !== undefined ? brandingData.signature : (targetSch.signature || null);

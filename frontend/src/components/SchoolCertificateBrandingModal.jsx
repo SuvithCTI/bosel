@@ -31,7 +31,7 @@ export default function SchoolCertificateBrandingModal({
               getSchoolBranding(sch.code);
     return {
       schoolName: (b?.schoolName || sch.schoolName || sch.name || 'TENKASI SCHOOL').slice(0, 16).toUpperCase(),
-      subtitle: (b?.subtitle || sch.subtitle || 'VISION FOUNDATION').slice(0, 22).toUpperCase(),
+      subtitle: (b?.subtitle || sch.subtitle || 'VISION FOUNDATION').slice(0, 25).toUpperCase(),
       motto: (b?.motto || sch.motto || 'EDUCATION • EMPOWERMENT • EXCELLENCE').slice(0, 30).toUpperCase(),
       logo: (b?.logo !== undefined && b?.logo !== null && b?.logo !== '') ? b.logo : (sch.logo || null),
       signature: (b?.signature !== undefined && b?.signature !== null && b?.signature !== '') 
@@ -256,18 +256,18 @@ export default function SchoolCertificateBrandingModal({
             <div>
               <div className="flex items-center justify-between mb-1">
                 <label className="text-[11px] font-bold text-slate-700">
-                  Line 2: Subtitle / Division <span className="text-amber-700 font-bold">(Max 22)</span>
+                  Line 2: Subtitle / Division <span className="text-amber-700 font-bold">(Max 25)</span>
                 </label>
                 <span className="text-[10px] text-slate-500 font-mono">
-                  {headerSubtitle.length}/22
+                  {headerSubtitle.length}/25
                 </span>
               </div>
               <input
                 type="text"
-                maxLength={22}
+                maxLength={25}
                 value={headerSubtitle}
                 onChange={(e) => {
-                  setHeaderSubtitle(e.target.value.slice(0, 22).toUpperCase());
+                  setHeaderSubtitle(e.target.value.slice(0, 25).toUpperCase());
                   setIsSaved(false);
                 }}
                 placeholder="e.g. TENKASI DISTRICT"

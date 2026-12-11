@@ -14,6 +14,9 @@ import {
 import { exportPdfFromElement } from '../utils/pdfExport';
 import {
   getStudentPhotoUrl,
+  sanitizePhotoUrl,
+  isValidPhotoUrl,
+  getProxiedUploadUrl,
   getStudentRegisterNumber,
   getStudentScopeKey,
   readStudentCustomHeader,
@@ -521,6 +524,25 @@ const urlToDataUrl = async (url) => {
     console.warn('Fetch route failed for', url, fetchErr.message);
   }
 
+  // Attempt 1b: fetch via same-origin backend proxy (handles S3 without CORS headers)
+  const proxiedUrl = getProxiedUploadUrl(url);
+  if (proxiedUrl && proxiedUrl !== url) {
+    try {
+      const res = await fetch(proxiedUrl, { cache: 'no-cache' });
+      if (!res.ok) throw new Error(`HTTP ${res.status}`);
+      const blob = await res.blob();
+      const objectUrl = URL.createObjectURL(blob);
+      try {
+        const img = await loadImage(objectUrl, false);
+        return redrawAsPng(img);
+      } finally {
+        URL.revokeObjectURL(objectUrl);
+      }
+    } catch (proxyErr) {
+      console.warn('Proxy fetch failed for', url, proxyErr.message);
+    }
+  }
+
   // Attempt 2: load through an <img> with crossOrigin, then draw to canvas
   try {
     const img = await loadImage(url, true);
@@ -922,9 +944,10 @@ export default function OfficialMarksheetView({
   // 1) photo uploaded in this session, 2) photo stored on the student record,
   // 3) photo cached in localStorage, 4) the robust student photo resolver.
   const resolvePhotoUrl = () => {
-    if (uploadedPhoto) return uploadedPhoto;
+    const uploadedClean = sanitizePhotoUrl(uploadedPhoto);
+    if (uploadedClean && isValidPhotoUrl(uploadedClean)) return uploadedClean;
 
-    const direct =
+    const directRaw =
       student?.photo_url ||
       student?.photoUrl ||
       student?.studentPhoto ||
@@ -936,18 +959,20 @@ export default function OfficialMarksheetView({
       s?.photoUrl ||
       s?.studentPhoto ||
       s?.photo;
-    if (direct) return direct;
+    const directClean = sanitizePhotoUrl(directRaw);
+    if (directClean && isValidPhotoUrl(directClean)) return directClean;
 
     if (typeof window !== 'undefined') {
       try {
         const reg = String(regNo || '').trim();
         const cleanReg = reg.replace(/[^a-zA-Z0-9]/g, '');
         const uId = String(student?.userId || s?.userId || '').trim();
-        const cached =
+        const cachedRaw =
           (reg && localStorage.getItem(`bsel_photo_${reg}`)) ||
           (cleanReg && localStorage.getItem(`bsel_photo_${cleanReg}`)) ||
           (uId && localStorage.getItem(`bsel_photo_${uId}`));
-        if (cached) return cached;
+        const cachedClean = sanitizePhotoUrl(cachedRaw);
+        if (cachedClean && isValidPhotoUrl(cachedClean)) return cachedClean;
       } catch {}
     }
 

@@ -137,26 +137,58 @@ export const SAMPLE_STUDENT_PHOTOS = [
   student6Img
 ];
 
+export const sanitizePhotoUrl = (raw) => {
+  if (!raw || typeof raw !== 'string') return null;
+  let clean = raw.trim();
+  if (!clean) return null;
+  const low = clean.toLowerCase();
+  if (low === 'null' || low === 'undefined' || low === 'none' || low === 'n/a' || low === 'false') {
+    return null;
+  }
+  if (clean.includes('suvith-bsel-storage')) {
+    clean = clean.replace(/suvith-bsel-storage/g, 'bsel-mindsparc');
+  }
+  return clean;
+};
+
+export const isValidPhotoUrl = (raw) => {
+  const clean = sanitizePhotoUrl(raw);
+  if (!clean) return false;
+  return (
+    clean.startsWith('data:') ||
+    clean.startsWith('http://') ||
+    clean.startsWith('https://') ||
+    clean.startsWith('/') ||
+    clean.startsWith('blob:')
+  );
+};
+
+export const getProxiedUploadUrl = (raw) => {
+  const clean = sanitizePhotoUrl(raw);
+  if (!clean) return null;
+  if (
+    (clean.startsWith('http://') || clean.startsWith('https://')) &&
+    !clean.includes('/api/upload/')
+  ) {
+    if (typeof window !== 'undefined' && clean.startsWith(window.location.origin)) {
+      return clean;
+    }
+    return `/api/upload/view?url=${encodeURIComponent(clean)}`;
+  }
+  return null;
+};
+
 export const getStudentPhotoUrl = (student, index = 0) => {
   const samplePhoto = SAMPLE_STUDENT_PHOTOS[Math.abs(index) % SAMPLE_STUDENT_PHOTOS.length];
   if (!student) return samplePhoto;
 
-  const sanitizeUrl = (raw) => {
-    if (!raw || typeof raw !== 'string') return null;
-    let clean = raw.trim();
-    if (!clean) return null;
-    if (clean.includes('suvith-bsel-storage')) {
-      clean = clean.replace(/suvith-bsel-storage/g, 'bsel-mindsparc');
-    }
-    return clean;
-  };
+  const sanitizeUrl = sanitizePhotoUrl;
 
   const isRealPhoto = (raw) => {
-    if (!raw || typeof raw !== 'string') return false;
-    const clean = raw.trim();
+    const clean = sanitizePhotoUrl(raw);
     if (!clean) return false;
     if (SAMPLE_STUDENT_PHOTOS.includes(clean)) return false;
-    return clean.startsWith('data:') || clean.startsWith('http') || clean.startsWith('/') || clean.startsWith('blob:');
+    return isValidPhotoUrl(clean);
   };
 
   // 1. If student is an object, check all direct photo fields first
