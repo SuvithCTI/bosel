@@ -3,8 +3,8 @@ import { AlertCircle, ArrowLeft, Download, Loader2, Printer } from 'lucide-react
 import html2canvas from 'html2canvas-pro';
 import { jsPDF } from 'jspdf';
 import StudentAdmissionFormView from './StudentAdmissionFormView';
-import BselReceipt, { printReceiptSheets } from './admin/BselReceipt';
 import { triggerDirectPdfDownload } from '../utils/pdfExport';
+import BselReceipt, { printReceiptSheets, downloadReceiptSheetsPdf } from './admin/BselReceipt';
 
 const waitForImages = async (element) => {
   const images = Array.from(element.querySelectorAll('img'));
@@ -98,12 +98,33 @@ export default function StudentDocumentMergeModal({ type, students = [], onClose
     });
   };
 
-  const handleDownload = async () => {
+    const handleDownload = async () => {
     if (isGenerating || students.length === 0) return;
 
     setIsGenerating(true);
     setErrorMessage('');
 
+    // Receipts: build the 3-per-page layout and save directly (no print dialog)
+    if (isReceipt) {
+      try {
+        await downloadReceiptSheetsPdf(
+          students.map(getStudentReceipt),
+          '/bsel_logo.png',
+          `BSEL_Merged_Receipts_${students.length}_Students.pdf`
+        );
+        showToast?.(`Downloaded merged receipt PDF for ${students.length} students.`);
+      } catch (error) {
+        console.error('Receipt PDF generation failed:', error);
+        setErrorMessage(error.message || 'Could not generate the receipt PDF.');
+        showToast?.(`PDF generation failed: ${error.message || 'Unknown error'}`);
+      } finally {
+        setIsGenerating(false);
+        setProgressText('');
+      }
+      return;
+    }
+
+    // Admission forms: existing canvas-based flow
     try {
       const pdf = new jsPDF({
         orientation,
@@ -125,39 +146,26 @@ export default function StudentDocumentMergeModal({ type, students = [], onClose
           imageFormat = 'PNG';
         }
 
-        if (index > 0 && (!isReceipt || index % 3 === 0)) {
+        if (index > 0) {
           pdf.addPage('a4', orientation);
         }
 
         const pageWidth = pdf.internal.pageSize.getWidth();
         const pageHeight = pdf.internal.pageSize.getHeight();
         const aspectRatio = canvas.width / canvas.height;
-        let imageWidth;
-        let imageHeight;
-        let imageX;
-        let imageY;
+        const margin = 8;
+        const availableWidth = pageWidth - margin * 2;
+        const availableHeight = pageHeight - margin * 2;
+        let imageWidth = availableWidth;
+        let imageHeight = imageWidth / aspectRatio;
 
-        if (isReceipt) {
-          const margin = 10;
-          imageWidth = pageWidth - margin * 2;
-          imageHeight = imageWidth / aspectRatio;
-          imageX = margin;
-          imageY = margin + (index % 3) * (imageHeight + 3.6);
-        } else {
-          const margin = 8;
-          const availableWidth = pageWidth - margin * 2;
-          const availableHeight = pageHeight - margin * 2;
-          imageWidth = availableWidth;
-          imageHeight = imageWidth / aspectRatio;
-
-          if (imageHeight > availableHeight) {
-            imageHeight = availableHeight;
-            imageWidth = imageHeight * aspectRatio;
-          }
-
-          imageX = (pageWidth - imageWidth) / 2;
-          imageY = (pageHeight - imageHeight) / 2;
+        if (imageHeight > availableHeight) {
+          imageHeight = availableHeight;
+          imageWidth = imageHeight * aspectRatio;
         }
+
+        const imageX = (pageWidth - imageWidth) / 2;
+        const imageY = (pageHeight - imageHeight) / 2;
 
         pdf.addImage(
           imageData,
@@ -173,19 +181,18 @@ export default function StudentDocumentMergeModal({ type, students = [], onClose
 
       triggerDirectPdfDownload(
         pdf,
-        `BSEL_Merged_${isReceipt ? 'Receipts' : 'Admission_Forms'}_${students.length}_Students.pdf`
+        `BSEL_Merged_Admission_Forms_${students.length}_Students.pdf`
       );
-      showToast?.(`Downloaded merged ${documentLabel.toLowerCase()} PDF for ${students.length} students.`);
+      showToast?.(`Downloaded merged admission form PDF for ${students.length} students.`);
     } catch (error) {
-      console.error(`Merged ${documentLabel} PDF generation failed:`, error);
-      setErrorMessage(error.message || `Could not generate the merged ${documentLabel.toLowerCase()} PDF.`);
+      console.error(`Merged Admission Form PDF generation failed:`, error);
+      setErrorMessage(error.message || 'Could not generate the merged admission form PDF.');
       showToast?.(`PDF generation failed: ${error.message || 'Unknown error'}`);
     } finally {
       setIsGenerating(false);
       setProgressText('');
     }
   };
-
   const handlePrintReceipts = () => {
     if (isGenerating || !isReceipt || students.length === 0) return;
     printReceiptSheets(students.map(getStudentReceipt));

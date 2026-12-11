@@ -18,6 +18,9 @@ const NAVY_SOFT = "#50627a";
 const SERIF = "Georgia, 'Times New Roman', serif";
 const SANS = "Arial, Helvetica, sans-serif";
 
+/* Logo position inside the receipt (same values used by the SVG <image>) */
+const LOGO_BOX = { x: 284, y: 47, w: 60, h: 46 };
+
 /* Squeeze text only when it would overflow its slot */
 const fit = (text, maxW, fs, k = 0.56) =>
   String(text).length * fs * k > maxW
@@ -203,6 +206,8 @@ const buildData = (receipt = {}) => ({
 
 /* ------------------------------------------------------------------ */
 /*  One receipt (SVG, fixed 628 x 288 geometry)                         */
+/*  If logoHref is empty, the SVG logo is skipped (used for download,  */
+/*  where an HTML <img> overlay draws the logo instead).                */
 /* ------------------------------------------------------------------ */
 const ReceiptSVG = ({ receipt, logoHref }) => {
   const data = buildData(receipt);
@@ -243,14 +248,16 @@ const ReceiptSVG = ({ receipt, logoHref }) => {
       </text>
 
       {/* Emblem + wordmark */}
-      <image
-        href={logoHref}
-        x="284"
-        y="47"
-        width="60"
-        height="46"
-        preserveAspectRatio="xMidYMid meet"
-      />
+      {logoHref && (
+        <image
+          href={logoHref}
+          x={LOGO_BOX.x}
+          y={LOGO_BOX.y}
+          width={LOGO_BOX.w}
+          height={LOGO_BOX.h}
+          preserveAspectRatio="xMidYMid meet"
+        />
+      )}
       <text
         x="314"
         y="99"
@@ -440,7 +447,7 @@ export const printReceiptSheets = (items = [], logoSrc = "/bsel_logo.png") => {
 
       .slot { width: 190mm; height: 87.13mm; }          /* 628 : 288 */
       .slot svg { display: block; width: 100%; height: 100%; }
-      .cut { margin: 3.6mm 0; border-top: 0.3mm dashed #9ca3af; height: 0; }
+      .cut { margin: 3.5mm 0; border-top: 0.3mm dashed #9ca3af; height: 0; }
 
       @media screen {
         body { padding: 10mm; background: #e5e7eb; }
@@ -459,6 +466,135 @@ export const printReceiptSheets = (items = [], logoSrc = "/bsel_logo.png") => {
   </body>
 </html>`);
   w.document.close();
+};
+
+/**
+ * Download any number of receipts as a PDF, 3 per A4 page.
+ * Uses the same layout as printReceiptSheets. The logo is drawn as an
+ * HTML <img> overlay so html2canvas captures it reliably.
+ */
+export const downloadReceiptSheetsPdf = async (
+  items = [],
+  logoSrc = "/bsel_logo.png",
+  filename = "BSEL_Merged_Receipts.pdf"
+) => {
+  if (!items.length) return;
+
+  const [{ default: html2canvas }, { jsPDF }] = await Promise.all([
+    import("html2canvas-pro"),
+    import("jspdf"),
+  ]);
+
+  // Load the logo once as a data URL, to stamp onto each receipt
+  const logoHref = new URL(logoSrc, window.location.origin).href;
+  let logoDataUrl = "";
+  try {
+    const res = await fetch(logoHref, { cache: "no-store" });
+    if (!res.ok) throw new Error(`Logo request failed with status ${res.status}`);
+    const blob = await res.blob();
+    logoDataUrl = await new Promise((resolve, reject) => {
+      const reader = new FileReader();
+      reader.onload = () => resolve(reader.result);
+      reader.onerror = reject;
+      reader.readAsDataURL(blob);
+    });
+  } catch (err) {
+    console.error("Receipt logo could not be loaded from", logoHref, err);
+  }
+  const logoFormat = logoDataUrl.startsWith("data:image/jpeg") ? "JPEG" : "PNG";
+
+  // A4 at 96 dpi with 10 mm margins
+  const PAGE_W = 794;
+  const PAGE_H = 1123;
+  const MARGIN = 37.8;
+  const CONTENT_W = PAGE_W - MARGIN * 2;
+  const SLOT_H = CONTENT_W * (H / W);
+  const GAP = 13.2; // about 3.5 mm
+
+  const host = document.createElement("div");
+  host.style.cssText = "position:fixed;left:-10000px;top:0;background:#fff;";
+  document.body.appendChild(host);
+
+  const pdf = new jsPDF({
+    orientation: "portrait",
+    unit: "mm",
+    format: "a4",
+    compress: true,
+  });
+
+  try {
+    for (let i = 0; i < items.length; i += PER_SHEET) {
+      const chunk = items.slice(i, i + PER_SHEET);
+
+      const slots = chunk
+        .map((item, j) => {
+          const cut =
+            j > 0
+              ? `<div style="height:0;border-top:1px dashed #9ca3af;margin:${GAP / 2}px 0;"></div>`
+              : "";
+          return (
+            cut +
+            `<div data-receipt-slot style="position:relative;width:${CONTENT_W}px;height:${SLOT_H}px;">` +
+            renderToStaticMarkup(<ReceiptSVG receipt={item} logoHref="" />) +
+            "</div>"
+          );
+        })
+        .join("");
+
+      host.innerHTML =
+        `<div style="width:${PAGE_W}px;height:${PAGE_H}px;padding:${MARGIN}px;box-sizing:border-box;background:#fff;">` +
+        slots +
+        "</div>";
+
+      const pageEl = host.firstChild;
+      const pageRect = pageEl.getBoundingClientRect();
+      const pxToMm = 210 / pageRect.width;
+
+      const canvas = await html2canvas(pageEl, {
+        scale: 2.5,
+        backgroundColor: "#ffffff",
+        useCORS: true,
+        logging: false,
+      });
+
+      if (i > 0) pdf.addPage("a4", "portrait");
+
+      // 1. Receipts (without logo) as the page background
+      pdf.addImage(
+        canvas.toDataURL("image/jpeg", 0.95),
+        "JPEG",
+        0,
+        0,
+        210,
+        297,
+        undefined,
+        "FAST"
+      );
+
+      // 2. Stamp the logo onto each receipt, at the same spot as in the preview
+      if (logoDataUrl) {
+        pageEl.querySelectorAll("[data-receipt-slot]").forEach((slot) => {
+          const r = slot.getBoundingClientRect();
+          const x = r.left - pageRect.left + (LOGO_BOX.x / W) * r.width;
+          const y = r.top - pageRect.top + (LOGO_BOX.y / H) * r.height;
+          const w = (LOGO_BOX.w / W) * r.width;
+          const h = (LOGO_BOX.h / H) * r.height;
+          pdf.addImage(
+            logoDataUrl,
+            logoFormat,
+            x * pxToMm,
+            y * pxToMm,
+            w * pxToMm,
+            h * pxToMm
+          );
+        });
+      }
+    }
+
+    pdf.save(filename);
+  } finally {
+    host.remove();
+  }
 };
 
 /* ------------------------------------------------------------------ */
