@@ -2437,6 +2437,17 @@ export default function AdminDashboard({ setActivePage, onLogout, onOpenCertific
                 <span>Overview</span>
               </button>
 
+               <button
+  type="button"
+  onClick={() => handleTabSelect('schools')}
+  className={`flex flex-col items-center justify-center gap-0.5 text-[9px] font-bold transition cursor-pointer ${
+    activeTab === 'schools' ? 'text-amber-400 bg-white/10' : 'text-slate-300 hover:text-white'
+  }`}
+>
+  <Building className="w-4 h-4" />
+  <span>Dist/Branches</span>
+</button>
+
               {/* Super Admin Tab 2: Students */}
               <button
                 type="button"
@@ -2450,16 +2461,7 @@ export default function AdminDashboard({ setActivePage, onLogout, onOpenCertific
               </button>
 
               {/* Super Admin Tab 3: Courses */}
-              <button
-                type="button"
-                onClick={() => handleTabSelect('courses')}
-                className={`flex flex-col items-center justify-center gap-0.5 text-[10px] font-bold transition cursor-pointer ${
-                  activeTab === 'courses' ? 'text-amber-400 bg-white/10' : 'text-slate-300 hover:text-white'
-                }`}
-              >
-                <BookOpen className="w-4 h-4" />
-                <span>Courses</span>
-              </button>
+            
 
               {/* Super Admin Tab 4: Events */}
               <button
