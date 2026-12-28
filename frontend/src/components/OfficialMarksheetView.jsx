@@ -747,8 +747,8 @@ export default function OfficialMarksheetView({
 
   const s = student || {};
   const courseName = s.program || s.courseName || 'ABACUS SPEED ARITHMETIC';
-   // Marksheet course name is capped at 26 characters
-  const displayCourse = String(courseName).toUpperCase().slice(0, 20).trim();
+  // Display full course name in marksheet (auto-sized to fit available space in MarksheetTemplate)
+  const displayCourse = String(courseName).trim().toUpperCase();
 
   const savedSheet = student ? getSavedMarksheet(student) : null;
 

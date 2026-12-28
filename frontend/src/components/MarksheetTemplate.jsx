@@ -65,8 +65,10 @@ const LABELS = [
   'Address',
 ];
 
-// Every student label and value uses the same fixed size. No scaling.
+// Every student label and value uses the same fixed size, except Course which auto-fits its space.
 const DETAIL_FONT_SIZE = 15;
+const COURSE_VALUE_MAX_WIDTH = 204; // fits between value x=214 and QR frame x=428 with padding
+const COURSE_MIN_FONT_SIZE = 7.5;
 
 const TABLE_COLS = [37, 88, 443, 504, 565, 626, 687];
 const TABLE_HEADERS = [
@@ -128,6 +130,25 @@ const fitRemarkSize = (text) => {
   if (widthAtBase <= REMARK_TEXT_MAX_WIDTH) return REMARK_BASE_SIZE;
   const fitted = (REMARK_TEXT_MAX_WIDTH / widthAt100) * 100;
   return Math.max(REMARK_MIN_SIZE, Math.floor(fitted * 10) / 10);
+};
+
+// Auto-fits the Course value between x=214 and the QR frame without character truncation
+const fitCourseValueSize = (text) => {
+  const str = String(text || '').trim();
+  if (!str) return DETAIL_FONT_SIZE;
+  if (typeof document === 'undefined') {
+    const estWidth = str.length * DETAIL_FONT_SIZE * 0.62;
+    if (estWidth <= COURSE_VALUE_MAX_WIDTH) return DETAIL_FONT_SIZE;
+    return Math.max(COURSE_MIN_FONT_SIZE, Math.floor((COURSE_VALUE_MAX_WIDTH / (str.length * 0.62)) * 10) / 10);
+  }
+  if (!remarkMeasureCtx) remarkMeasureCtx = document.createElement('canvas').getContext('2d');
+  remarkMeasureCtx.font = `bold 100px ${SERIF}`;
+  const widthAt100 = remarkMeasureCtx.measureText(str).width;
+  if (!widthAt100) return DETAIL_FONT_SIZE;
+  const widthAtBase = (widthAt100 / 100) * DETAIL_FONT_SIZE;
+  if (widthAtBase <= COURSE_VALUE_MAX_WIDTH) return DETAIL_FONT_SIZE;
+  const fitted = (COURSE_VALUE_MAX_WIDTH / widthAt100) * 100;
+  return Math.max(COURSE_MIN_FONT_SIZE, Math.floor(fitted * 10) / 10);
 };
 
 // Measures real text width in the browser so the fit is accurate
@@ -560,6 +581,7 @@ export default function MarksheetTemplate({
       {LABELS.map((label, i) => {
         const cy = 181.4 + i * 26.2;
         const val = studentValues ? studentValues[i] : null;
+        const valueFontSize = label === 'Course' && val ? fitCourseValueSize(val) : DETAIL_FONT_SIZE;
         return (
           <g key={label} fontFamily={SERIF} fontWeight="bold" fontSize={DETAIL_FONT_SIZE} fill={NAVY}>
             <text x="57" y={cy} dominantBaseline="middle">
@@ -574,7 +596,7 @@ export default function MarksheetTemplate({
                 fill="#000000"
                 fontFamily={SERIF}
                 fontWeight="bold"
-                fontSize={DETAIL_FONT_SIZE}
+                fontSize={valueFontSize}
               >
                 {val}
               </text>
@@ -956,8 +978,8 @@ export default function MarksheetTemplate({
         <image
           href={directorSign}
           xlinkHref={directorSign}
-          x={TABLE_LEFT}
-          y="930"
+          x={TABLE_LEFT+10}
+          y="910"
           width="120"
           height="55"
           preserveAspectRatio="xMidYMid meet"
