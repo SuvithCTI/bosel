@@ -16,7 +16,7 @@ export default function CertificateModal({
   const data = certData || initialData || {};
   const sessionUser = getActiveSession();
   const userRole = (sessionUser?.role || '').toLowerCase();
-  const isRestrictedRole = userRole === 'school' || userRole === 'staff' || userRole === 'franchise';
+  const isRestrictedRole = userRole === 'staff' || userRole === 'franchise';
   const effectiveShowControls = showControls !== false && !isRestrictedRole;
   const [studentName, setStudentName] = useState(() => {
     if (data.studentName) return data.studentName;

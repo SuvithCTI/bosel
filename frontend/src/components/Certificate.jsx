@@ -495,6 +495,7 @@ export default function Certificate({
   const sessionUser = getActiveSession();
   const userRole = (sessionUser?.role || '').toLowerCase();
   const isRestrictedRole = userRole === 'school' || userRole === 'staff' || userRole === 'franchise';
+  const canExport = showControls && userRole !== 'staff' && userRole !== 'franchise';
 
   const isEditable = !readOnly && showControls && !isRestrictedRole;
 
@@ -999,23 +1000,25 @@ export default function Certificate({
 
       )}
 
-      {showControls && !isRestrictedRole && (
+      {canExport && (
         <div className="w-full max-w-[1024px] mb-3 bg-[#0b173b]/95 text-white p-2 sm:p-3 rounded-xl sm:rounded-2xl shadow-xl border border-[#1d3269] print:hidden flex flex-col sm:flex-row items-stretch sm:items-center justify-between gap-2 sm:gap-3">
           <div className="text-[11px] sm:text-xs font-semibold text-slate-200 truncate">
             Official B★SEL Certificate: <strong className="text-amber-400">{effectiveStudentName}</strong> — <span className="text-amber-300 font-bold uppercase">{courseUpper}</span>
           </div>
 
-          <div className="grid grid-cols-3 sm:flex items-center gap-1.5 sm:gap-2 w-full sm:w-auto shrink-0">
-            <button
-              type="button"
-              onClick={() => setIsFormModalOpen(true)}
-              className="px-2 sm:px-3 py-2 bg-amber-500/20 hover:bg-amber-500/30 text-amber-300 rounded-lg text-[10px] sm:text-xs font-bold transition flex items-center justify-center gap-1 border border-amber-400/40 cursor-pointer shadow-sm active:scale-95"
-              title="Customize School Name, Logo & Authorized Signature"
-            >
-              <PenTool className="w-3.5 h-3.5 shrink-0" />
-              <span className="hidden sm:inline">Customize</span>
-              <span className="sm:hidden">Customize</span>
-            </button>
+          <div className={`${isEditable ? 'grid grid-cols-3' : 'grid grid-cols-2'} sm:flex items-center gap-1.5 sm:gap-2 w-full sm:w-auto shrink-0`}>
+            {isEditable && (
+              <button
+                type="button"
+                onClick={() => setIsFormModalOpen(true)}
+                className="px-2 sm:px-3 py-2 bg-amber-500/20 hover:bg-amber-500/30 text-amber-300 rounded-lg text-[10px] sm:text-xs font-bold transition flex items-center justify-center gap-1 border border-amber-400/40 cursor-pointer shadow-sm active:scale-95"
+                title="Customize School Name, Logo & Authorized Signature"
+              >
+                <PenTool className="w-3.5 h-3.5 shrink-0" />
+                <span className="hidden sm:inline">Customize</span>
+                <span className="sm:hidden">Customize</span>
+              </button>
+            )}
 
             <button
               type="button"
@@ -1369,10 +1372,6 @@ export default function Certificate({
               <text x="31" y="16" textAnchor="middle" fontFamily="Georgia, serif" fontSize="12.5" fontWeight="700" fill={NAVY} fillOpacity="0.08">B★SEL</text>
             </pattern>
 
-            <pattern id="bsel-strip" x="24" y="134" width="75.077" height="22" patternUnits="userSpaceOnUse">
-              <text x="37.54" y="15.5" textAnchor="middle" fontFamily="Arial, sans-serif" fontSize="11" fontWeight="800" fill="#ebd287" letterSpacing="0.5">B ★ S E L</text>
-            </pattern>
-
           </defs>
 
           {/* Background and borders with elegant outer white margin */}
@@ -1562,9 +1561,28 @@ export default function Certificate({
             ) : null}
           </g>
 
-          {/* Blue accent stripe */}
+          {/* Blue accent stripe (matches Marksheet B★SEL repeating strip) */}
           <rect x="24" y="134" width="976" height="22" fill="#0b2a55" stroke={GOLD} strokeWidth="1.5" />
-          <rect x="24" y="134" width="976" height="22" fill="url(#bsel-strip)" />
+          {(() => {
+            const count = 16;
+            const spacing = 61;
+            const centerX = 512;
+            return Array.from({ length: count }, (_, i) => (
+              <text
+                key={`cert-strip-${i}`}
+                x={centerX + (i - (count - 1) / 2) * spacing}
+                y="149"
+                textAnchor="middle"
+                fontFamily="Georgia, serif"
+                fontWeight="bold"
+                fontSize="12.5"
+                fill="#fde68a"
+                opacity="0.9"
+              >
+                B★SEL
+              </text>
+            ));
+          })()}
 
           {/* Title ribbon */}
           {/* Left Swallowtail Tail */}

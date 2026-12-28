@@ -13,7 +13,8 @@ import {
   CheckCircle2,
   ArrowRight,
   Award,
-  Sparkles
+  Sparkles,
+  MapPin
 } from 'lucide-react';
 
 import StaffStudentDetailsPage from '../staff/StaffStudentDetailsPage';
@@ -102,6 +103,7 @@ export default function FranchiseDashboard({
     currentEntity = {
       ...matchedSchool,
       branch: matchedSchool.branch || currentSession.branch || 'Tenkasi Branch',
+      address: matchedSchool.address || currentSession.address || `${matchedSchool.city || currentSession.city || 'Tenkasi'}, Tamil Nadu`,
       schoolName: storedBranding.schoolName || matchedSchool.schoolName || matchedSchool.name,
       subtitle: storedBranding.subtitle || matchedSchool.subtitle || 'TENKASI DISTRICT',
       motto: storedBranding.motto || matchedSchool.motto || 'KNOWLEDGE • CHARACTER • SERVICE',
@@ -334,14 +336,21 @@ export default function FranchiseDashboard({
         const targetId = currentEntity.id;
         const targetName = (currentEntity.name || '').toLowerCase().trim();
         const studentSchoolId = u.schoolId;
-        const studentInst = (u.institution || u.schoolName || '').toLowerCase().trim();
+        const studentInst = (u.institution || '').toLowerCase().trim();
+        const studentSchoolName = (u.schoolName || '').toLowerCase().trim();
         const studentCat = (u.admissionCategory || '').toLowerCase();
 
+        const matchesSchoolText = (val) =>
+          Boolean(val) &&
+          Boolean(targetName) &&
+          (val === targetName ||
+            val.includes(targetName) ||
+            (targetName.includes(val) && studentCat === 'school'));
+
         return (
-          studentSchoolId === targetId ||
-          studentInst === targetName ||
-          (targetName && studentInst.includes(targetName)) ||
-          (targetName && targetName.includes(studentInst) && studentCat === 'school')
+          (targetId && studentSchoolId === targetId) ||
+          matchesSchoolText(studentSchoolName) ||
+          matchesSchoolText(studentInst)
         );
       } else {
         const targetId = currentEntity.id;
@@ -722,14 +731,14 @@ export default function FranchiseDashboard({
           {(activeTab === 'franchise_overview' || !ALLOWED_FRANCHISE_TABS.includes(activeTab)) && (
             <div className="space-y-5 animate-in fade-in duration-200">
               
-              {/* Franchise Banner */}
+              {/* Franchise / School Banner */}
               <div className="bg-white p-4 sm:p-5 rounded-2xl border border-slate-200 shadow-sm flex flex-col sm:flex-row items-start sm:items-center justify-between gap-4">
-                <div className="flex items-center gap-4">
+                <div className="flex items-start sm:items-center gap-4 min-w-0">
                   <div className="w-12 h-12 rounded-xl bg-[#0c234b] text-amber-400 flex items-center justify-center shrink-0 shadow-sm">
                     {isSchool ? <School className="w-6 h-6" /> : <Building className="w-6 h-6" />}
                   </div>
-                  <div>
-                    <div className="flex items-center gap-2">
+                  <div className="min-w-0">
+                    <div className="flex items-center gap-2 flex-wrap">
                       <span className="text-[10px] font-bold text-slate-500 uppercase tracking-wider block">
                         {isSchool ? 'AFFILIATED PARTNER SCHOOL' : 'AUTHORIZED LEARNING CENTRE'}
                       </span>
@@ -743,6 +752,47 @@ export default function FranchiseDashboard({
                     <p className="text-xs text-slate-500">
                       Coordinator / Principal: <strong>{currentFranchise.coordinator}</strong> • Affiliated with <strong>{currentFranchise.branch}</strong>
                     </p>
+                  </div>
+                </div>
+              </div>
+
+              {/* Concern School / Centre Key Details: Total Students & Address */}
+              <div className="grid grid-cols-1 md:grid-cols-2 gap-4">
+                <div
+                  onClick={() => handleTabSelect('franchise_student_details')}
+                  className="bg-white p-4 sm:p-5 rounded-2xl border border-slate-200 shadow-sm hover:border-sky-300 hover:shadow-md transition flex items-center justify-between gap-4 cursor-pointer"
+                >
+                  <div className="min-w-0">
+                    <span className="text-[10px] font-black text-slate-400 uppercase tracking-wider block">
+                      Total Students
+                    </span>
+                    <span className="text-2xl sm:text-3xl font-black text-slate-950 block mt-0.5">
+                      {franchiseStudents.length}
+                    </span>
+                    <span className="text-xs text-slate-500 font-semibold block mt-0.5 truncate">
+                      Enrolled in {currentFranchise.name}
+                    </span>
+                  </div>
+                  <div className="w-12 h-12 rounded-xl bg-blue-50 text-blue-600 border border-blue-100 flex items-center justify-center shrink-0">
+                    <Users className="w-6 h-6" />
+                  </div>
+                </div>
+
+                <div className="bg-white p-4 sm:p-5 rounded-2xl border border-slate-200 shadow-sm flex items-center justify-between gap-4">
+                  <div className="min-w-0">
+                    <span className="text-[10px] font-black text-slate-400 uppercase tracking-wider block">
+                      {isSchool ? 'School Address' : 'Centre Address'}
+                    </span>
+                    <p className="text-sm font-bold text-slate-900 mt-1 leading-snug break-words">
+                      {currentFranchise.address || `${currentFranchise.city || 'Tenkasi'}, Tamil Nadu`}
+                    </p>
+                    <span className="text-[11px] text-slate-500 font-semibold block mt-1">
+                      {currentFranchise.branch}
+                      {currentFranchise.phone ? ` • ${currentFranchise.phone}` : ''}
+                    </span>
+                  </div>
+                  <div className="w-12 h-12 rounded-xl bg-amber-50 text-amber-600 border border-amber-100 flex items-center justify-center shrink-0">
+                    <MapPin className="w-6 h-6" />
                   </div>
                 </div>
               </div>
@@ -881,7 +931,7 @@ export default function FranchiseDashboard({
         <OfficialMarksheetView
           student={selectedMarksheetStudent}
           onClose={() => setSelectedMarksheetStudent(null)}
-          hideDownloadAndPrint={true}
+          hideDownloadAndPrint={!isSchool}
         />
       )}
 
@@ -890,15 +940,16 @@ export default function FranchiseDashboard({
           isOpen={Boolean(previewCertModalData)}
           initialData={previewCertModalData}
           certData={previewCertModalData}
-          showControls={false}
+          showControls={isSchool}
           onClose={() => setPreviewCertModalData(null)}
         />
       )}
 
       {viewingMergedPdfStudent && (
         <MergedStudentPdfModal
-          student={viewingMergedPdfStudent}
+          data={viewingMergedPdfStudent}
           onClose={() => setViewingMergedPdfStudent(null)}
+          showToast={showToast}
         />
       )}
 

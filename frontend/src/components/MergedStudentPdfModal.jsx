@@ -31,7 +31,7 @@ export default function MergedStudentPdfModal({
 
   const sessionUser = getActiveSession();
   const userRole = (sessionUser?.role || '').toLowerCase();
-  const isRestrictedRole = userRole === 'school' || userRole === 'staff' || userRole === 'franchise';
+  const isRestrictedRole = userRole === 'staff' || userRole === 'franchise';
 
   const [activeIndex, setActiveIndex] = useState(0);
   const [viewFilter, setViewFilter] = useState(

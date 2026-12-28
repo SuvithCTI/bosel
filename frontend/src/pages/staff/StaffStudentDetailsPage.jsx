@@ -33,6 +33,7 @@ import StudentAvatar from '../../components/StudentAvatar';
 import EventRegisterModal from '../../components/EventRegisterModal';
 import StudentQuestionPaperView from '../../components/StudentQuestionPaperView';
 import { getCoursePrefix, getRegisteredUsers, getActiveSession } from '../../utils/authStorage';
+import { getSchoolBranding } from '../../utils/schoolStorage';
 import { isStudentUser } from '../../utils/studentValidator';
 import { getCourseSubjectModules } from '../../components/OfficialMarksheetView';
 import { getSavedMarksheet, getGrade } from '../../utils/marksheetStorage';
@@ -930,7 +931,7 @@ export default function StaffStudentDetailsPage({
 
   // Batch Print & PDF merge helpers
   const getSelectedStudentObjects = () => {
-    return enquiries.filter((r) => selectedIds.includes(r.id || r.admissionNo));
+    return enquiries.filter((r) => selectedIds.includes(r.id || r.admissionNo || r.userId));
   };
 
   // Build authentic merged student packages (Page 1: Certificate, Page 2: Marksheet)
@@ -954,15 +955,18 @@ export default function StaffStudentDetailsPage({
       const safeRegNo = (regNo || 'REG').trim().replace(/[^a-zA-Z0-9]/g, '_');
       const filename = `BSEL_Merged_Certificate_Marksheet_${safeStudent}_${safeRegNo}.pdf`;
 
-      // Check active franchise session for custom branding
+      // Check active franchise or school session for custom branding
       let fcBranding = null;
       if (typeof window !== 'undefined') {
         try {
           const sRaw = sessionStorage.getItem('bsel_active_session') || localStorage.getItem('bsel_active_session');
           if (sRaw) {
             const s = JSON.parse(sRaw);
-            if (s && s.role === 'Franchise') {
-              fcBranding = s;
+            if (s && (s.role === 'Franchise' || s.role === 'School' || s.schoolId || s.franchiseId)) {
+              const storedSch = (s.role === 'School' || s.schoolId)
+                ? getSchoolBranding(s.schoolId || s.id || s.name)
+                : null;
+              fcBranding = storedSch ? { ...s, ...storedSch } : s;
             }
           }
         } catch (_) {}
@@ -1274,11 +1278,22 @@ export default function StaffStudentDetailsPage({
                   type="button"
                   onClick={() => setIsSelectionMode(true)}
                   className="px-3.5 py-2 text-xs font-black rounded-xl bg-[#081d3d] hover:bg-[#0c2b5b] active:scale-95 text-white transition flex items-center gap-2 cursor-pointer shadow-xs"
-                  title="Click to select specific student records or select all to merge and print"
+                  title="Click to select specific student records or select all to merge and download/print"
                 >
                   <Printer className="w-3.5 h-3.5 text-amber-300 shrink-0" />
                   <span>Merge</span>
                 </button>
+                {effectivePortalType === 'school' && (
+                  <button
+                    type="button"
+                    onClick={handleDownloadMergedPdf}
+                    className="px-3.5 py-2 text-xs font-black rounded-xl bg-amber-500 hover:bg-amber-400 active:scale-95 text-slate-950 transition flex items-center gap-1.5 cursor-pointer shadow-xs whitespace-nowrap"
+                    title="Download merged Certificate + Marksheet PDF for current records"
+                  >
+                    <Download className="w-3.5 h-3.5 text-slate-950 shrink-0" />
+                    <span>Download</span>
+                  </button>
+                )}
 
                 <span className="text-[11px] font-bold text-slate-500 bg-slate-100 px-3 py-1.5 rounded-xl border border-slate-200 whitespace-nowrap">
                   {effectivePortalType === 'school' ? 'School Record Desk' : (effectivePortalType === 'franchise' ? 'Academy Record Desk' : 'Staff Record Viewing Desk')}
@@ -1299,8 +1314,58 @@ export default function StaffStudentDetailsPage({
                   <CheckSquare className={`w-3.5 h-3.5 ${isAllSelected ? 'text-slate-950' : 'text-sky-600'}`} />
                   <span>{isAllSelected ? 'Deselect All' : `Select All (${filteredRecords.length})`}</span>
                 </button>
+
+                {effectivePortalType === 'school' && (
+                  <>
+                    <button
+                      type="button"
+                      disabled={selectedIds.length === 0}
+                      onClick={handleDownloadMergedPdf}
+                      className="px-3.5 py-2 text-xs font-black rounded-xl bg-gradient-to-r from-emerald-600 to-teal-600 hover:from-emerald-700 hover:to-teal-700 active:scale-95 text-white transition flex items-center gap-1.5 cursor-pointer shadow-xs disabled:opacity-40 disabled:cursor-not-allowed"
+                      title="Download merged Certificate + Marksheet PDF for selected students"
+                    >
+                      <Download className="w-3.5 h-3.5 text-emerald-100" />
+                      <span>Download Merged {selectedIds.length > 0 ? `(${selectedIds.length})` : ''}</span>
+                    </button>
+
+                    <button
+                      type="button"
+                      disabled={selectedIds.length === 0}
+                      onClick={handleMergePrintCertificates}
+                      className="px-3.5 py-2 text-xs font-black rounded-xl bg-[#081d3d] hover:bg-[#0c2b5b] active:scale-95 text-white transition flex items-center gap-2 cursor-pointer shadow-xs disabled:opacity-40 disabled:cursor-not-allowed"
+                      title="Preview / print merged Certificate + Marksheet for selected students"
+                    >
+                      <Printer className="w-3.5 h-3.5 text-amber-300" />
+                      <span>Print Merged {selectedIds.length > 0 ? `(${selectedIds.length})` : ''}</span>
+                    </button>
+                  </>
+                )}
+
                 {selectedIds.length > 0 && (
                   <>
+                    {effectivePortalType === 'school' && (
+                      <>
+                        <button
+                          type="button"
+                          onClick={handleDownloadMarksheetsOnly}
+                          className="px-3 py-2 text-xs font-black rounded-xl bg-amber-500 hover:bg-amber-600 active:scale-95 text-slate-950 transition flex items-center gap-1.5 cursor-pointer shadow-xs"
+                          title="Download Marksheet(s) separately as PDF for selected candidate(s)"
+                        >
+                          <FileText className="w-3.5 h-3.5 text-slate-950" />
+                          <span>Marksheet ({selectedIds.length})</span>
+                        </button>
+
+                        <button
+                          type="button"
+                          onClick={handleDownloadCertificatesOnly}
+                          className="px-3 py-2 text-xs font-black rounded-xl bg-emerald-600 hover:bg-emerald-700 active:scale-95 text-white transition flex items-center gap-1.5 cursor-pointer shadow-xs"
+                          title="Download Certificate(s) separately as PDF for selected candidate(s)"
+                        >
+                          <Award className="w-3.5 h-3.5 text-amber-200" />
+                          <span>Certificate ({selectedIds.length})</span>
+                        </button>
+                      </>
+                    )}
                     <button
                       type="button"
                       onClick={handleDeleteSelected}
@@ -1459,6 +1524,59 @@ export default function StaffStudentDetailsPage({
             </div>
           </div>
         </div>
+
+        {/* =========================================================================
+            MERGE & DOWNLOAD SELECTION ACTION BANNER (SCHOOL LOGIN)
+           ========================================================================= */}
+        {isSelectionMode && effectivePortalType === 'school' && (
+          <div className="bg-gradient-to-r from-[#081d3d] to-[#123068] text-white p-3.5 rounded-2xl border border-amber-400/40 shadow-md flex flex-col sm:flex-row items-start sm:items-center justify-between gap-3 animate-in fade-in duration-150">
+            <div className="flex items-center gap-3 flex-wrap">
+              <button
+                type="button"
+                onClick={handleToggleSelectAll}
+                className="flex items-center gap-2 bg-white/10 hover:bg-white/20 px-3 py-1.5 rounded-xl cursor-pointer transition select-none border border-white/20 text-xs font-bold"
+              >
+                <CheckSquare className={`w-4 h-4 ${isAllSelected ? 'text-amber-400' : 'text-slate-300'}`} />
+                <span className="text-amber-300">
+                  {isAllSelected ? 'Deselect All' : `Select All (${filteredRecords.length})`}
+                </span>
+              </button>
+              <div className="text-xs font-medium text-slate-200">
+                <span className="font-black text-amber-400">{selectedIds.length}</span> of {filteredRecords.length} candidate(s) selected
+              </div>
+            </div>
+            <div className="flex items-center gap-2 w-full sm:w-auto justify-end flex-wrap">
+              <button
+                type="button"
+                onClick={() => {
+                  setIsSelectionMode(false);
+                  setSelectedIds([]);
+                }}
+                className="px-3.5 py-2 bg-white/10 hover:bg-white/20 text-white rounded-xl text-xs font-bold transition cursor-pointer"
+              >
+                Cancel
+              </button>
+              <button
+                type="button"
+                disabled={selectedIds.length === 0}
+                onClick={handleDownloadMergedPdf}
+                className="flex-1 sm:flex-none justify-center px-4 py-2 bg-gradient-to-r from-emerald-500 to-teal-600 hover:from-emerald-400 hover:to-teal-500 text-white font-black rounded-xl text-xs transition flex items-center gap-1.5 shadow-md disabled:opacity-50 disabled:cursor-not-allowed cursor-pointer active:scale-95"
+              >
+                <Download className="w-3.5 h-3.5 shrink-0" />
+                <span>Download Merged ({selectedIds.length})</span>
+              </button>
+              <button
+                type="button"
+                disabled={selectedIds.length === 0}
+                onClick={handleMergePrintCertificates}
+                className="flex-1 sm:flex-none justify-center px-4 py-2 bg-gradient-to-r from-amber-400 to-amber-500 hover:from-amber-300 hover:to-amber-400 text-slate-950 font-black rounded-xl text-xs transition flex items-center gap-1.5 shadow-md disabled:opacity-50 disabled:cursor-not-allowed cursor-pointer active:scale-95"
+              >
+                <Printer className="w-3.5 h-3.5 shrink-0" />
+                <span>Print Merged ({selectedIds.length})</span>
+              </button>
+            </div>
+          </div>
+        )}
 
         {/* =========================================================================
             DATA TABLE

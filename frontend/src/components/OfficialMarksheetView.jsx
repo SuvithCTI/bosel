@@ -601,7 +601,8 @@ export default function OfficialMarksheetView({
 }) {
   const sessionUser = getActiveSession();
   const userRole = (sessionUser?.role || '').toLowerCase();
-  const isRestrictedRole = userRole === 'school' || userRole === 'staff' || userRole === 'franchise' || hideDownloadAndPrint;
+  const isRestrictedRole = userRole === 'staff' || userRole === 'franchise' || hideDownloadAndPrint;
+  const isCustomizeRestricted = isRestrictedRole || userRole === 'school';
   const sheetRef = useRef(null);
   const fileInputRef = useRef(null);
 
@@ -1242,9 +1243,9 @@ export default function OfficialMarksheetView({
 
       {/* Top-right header click area to customize School info */}
       <div
-        onClick={() => !standalone && !isRestrictedRole && setIsFormModalOpen(true)}
+        onClick={() => !standalone && !isCustomizeRestricted && setIsFormModalOpen(true)}
         className={`absolute select-none print:hidden ${
-          standalone || isRestrictedRole ? '' : 'cursor-pointer hover:ring-1 hover:ring-amber-400/50 rounded-md transition'
+          standalone || isCustomizeRestricted ? '' : 'cursor-pointer hover:ring-1 hover:ring-amber-400/50 rounded-md transition'
         }`}
         data-html2canvas-ignore="true"
         style={{
@@ -1254,14 +1255,14 @@ export default function OfficialMarksheetView({
           height: '9.1%',
           zIndex: 2,
         }}
-        title={standalone || isRestrictedRole ? '' : 'Click to customize School Name, Logo & Principal Signature'}
+        title={standalone || isCustomizeRestricted ? '' : 'Click to customize School Name, Logo & Principal Signature'}
       />
 
       {/* School Logo click / placeholder area */}
       <div
-        onClick={() => !standalone && !isRestrictedRole && setIsFormModalOpen(true)}
+        onClick={() => !standalone && !isCustomizeRestricted && setIsFormModalOpen(true)}
         className={`absolute flex items-center justify-center select-none rounded-md overflow-hidden print:hidden ${
-          standalone || isRestrictedRole ? '' : 'cursor-pointer hover:ring-1 hover:ring-amber-400/50 transition'
+          standalone || isCustomizeRestricted ? '' : 'cursor-pointer hover:ring-1 hover:ring-amber-400/50 transition'
         }`}
         data-html2canvas-ignore="true"
         style={{
@@ -1630,36 +1631,38 @@ export default function OfficialMarksheetView({
         ">
           {!isRestrictedRole && (
             <>
-              <button
-                type="button"
-                onClick={() => setIsFormModalOpen(true)}
-                className="
-                  flex-1
-                  sm:flex-none
-                  px-2
-                  sm:px-3
-                  py-2
-                  bg-amber-500/20
-                  hover:bg-amber-500/30
-                  text-amber-300
-                  rounded-lg
-                  text-[10px]
-                  sm:text-xs
-                  font-bold
-                  transition
-                  flex
-                  items-center
-                  justify-center
-                  gap-1
-                  border
-                  border-amber-400/40
-                  cursor-pointer
-                "
-                title="Customize School Name, Logo & Principal Signature"
-              >
-                <PenTool className="w-3.5 h-3.5 shrink-0" />
-                <span>Customize</span>
-              </button>
+              {!isCustomizeRestricted && (
+                <button
+                  type="button"
+                  onClick={() => setIsFormModalOpen(true)}
+                  className="
+                    flex-1
+                    sm:flex-none
+                    px-2
+                    sm:px-3
+                    py-2
+                    bg-amber-500/20
+                    hover:bg-amber-500/30
+                    text-amber-300
+                    rounded-lg
+                    text-[10px]
+                    sm:text-xs
+                    font-bold
+                    transition
+                    flex
+                    items-center
+                    justify-center
+                    gap-1
+                    border
+                    border-amber-400/40
+                    cursor-pointer
+                  "
+                  title="Customize School Name, Logo & Principal Signature"
+                >
+                  <PenTool className="w-3.5 h-3.5 shrink-0" />
+                  <span>Customize</span>
+                </button>
+              )}
 
               <button
                 type="button"
