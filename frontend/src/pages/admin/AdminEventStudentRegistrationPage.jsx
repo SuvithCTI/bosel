@@ -1,4 +1,5 @@
 import React, { useState, useEffect, useMemo, useRef } from 'react';
+import EventReceipt, { EventSlipPrintArea, EVENT_SLIP_PRINT_CSS } from '../../components/EventHallTicket';
 import {
   UserPlus,
   School,
@@ -115,15 +116,16 @@ export default function AdminEventStudentRegistrationPage({
   const [parentName, setParentName] = useState('');
   const [contactNumber, setContactNumber] = useState('');
 
-  // Multi-competition selection: { [compId]: { selected: true, applicationNumber, photo } }
+  // Multi-competition selection: { [compId]: { competitionId, applicationNumber, photo } }
   const [selectedComps, setSelectedComps] = useState({});
 
   // Search & Filter for registrations list
   const [regSearch, setRegSearch] = useState('');
   const [regCompFilter, setRegCompFilter] = useState('All');
 
-  // Submitted slip modal
+  // Slip modal state
   const [receiptRecord, setReceiptRecord] = useState(null);
+  const [slipItems, setSlipItems] = useState([]);
 
   const mainPhotoInputRef = useRef(null);
 
@@ -141,6 +143,34 @@ export default function AdminEventStudentRegistrationPage({
       window.removeEventListener('storage', syncRegistrations);
     };
   }, []);
+
+  // Find the event details (place, date, category) for a competition
+  // Falls back to matching by name for registrations saved before competitionId existed
+  const eventFor = (compId, compName = '') => {
+    return (
+      competitions.find((c) => c.id === compId) ||
+      competitions.find((c) => c.name.toLowerCase() === String(compName).toLowerCase()) ||
+      {}
+    );
+  };
+
+  // Builds one slip per competition the student is registered for
+  const buildSlipItems = (reg) =>
+    (reg.competitions || []).map((c) => ({
+      registration: reg,
+      competition: c,
+      event: eventFor(c.competitionId, c.competitionName),
+    }));
+
+  const openSlips = (reg) => {
+    setSlipItems(buildSlipItems(reg));
+    setReceiptRecord(reg);
+  };
+
+  const closeSlips = () => {
+    setReceiptRecord(null);
+    setSlipItems([]);
+  };
 
   const readImageFile = (file, cb) => {
     if (!file) return;
@@ -245,10 +275,14 @@ export default function AdminEventStudentRegistrationPage({
 
     if (res.success) {
       setRegistrations(res.list);
-      setReceiptRecord(res.record);
       showToast(
         `Registered ${res.record.studentName} for ${res.record.competitions.length} competition(s)!`
       );
+
+      // Open the slips for the newly registered student
+      setSlipItems(buildSlipItems(res.record));
+      setReceiptRecord(res.record);
+
       // Reset form cleanly while keeping automatic school name
       setStudentName('');
       setDob('');
@@ -297,6 +331,10 @@ export default function AdminEventStudentRegistrationPage({
 
   return (
     <div className="space-y-4 animate-in fade-in duration-200">
+      {/* Print CSS: only the slip print area is printed */}
+      <style>{EVENT_SLIP_PRINT_CSS}</style>
+      <EventSlipPrintArea items={slipItems} />
+
       {/* Header Banner */}
       <div className="bg-white p-3.5 sm:p-4.5 rounded-2xl border border-slate-200 shadow-sm flex flex-col sm:flex-row items-start sm:items-center justify-between gap-3">
         <div>
@@ -845,12 +883,12 @@ export default function AdminEventStudentRegistrationPage({
                         <div className="inline-flex items-center gap-1.5">
                           <button
                             type="button"
-                            onClick={() => setReceiptRecord(reg)}
+                            onClick={() => openSlips(reg)}
                             className="px-2.5 py-1 rounded-lg bg-[#0c234b] hover:bg-[#163e7c] text-white text-[10.5px] font-black inline-flex items-center gap-1 cursor-pointer"
-                            title="View Application Summary"
+                            title="View Slip"
                           >
                             <Printer className="w-3 h-3 text-amber-400" />
-                            <span>Slip</span>
+                            <span>Hall Ticket</span>
                           </button>
                           <button
                             type="button"
@@ -872,98 +910,52 @@ export default function AdminEventStudentRegistrationPage({
       )}
 
       {/* =====================================================================
-          APPLICATION RECEIPT / CONFIRMATION MODAL
+          EVENT SLIP PREVIEW MODAL (hall ticket style, one per competition)
          ===================================================================== */}
       {receiptRecord && (
         <div className="fixed inset-0 z-[150] bg-black/70 backdrop-blur-xs flex items-center justify-center p-4">
-          <div className="bg-white rounded-2xl max-w-lg w-full border border-slate-200 shadow-2xl overflow-hidden animate-in zoom-in-95 duration-150">
-            <div className="bg-[#0c234b] text-white px-5 py-4 flex items-center justify-between">
+          <div className="bg-white rounded-2xl max-w-3xl w-full max-h-[92vh] flex flex-col border border-slate-200 shadow-2xl overflow-hidden animate-in zoom-in-95 duration-150">
+            <div className="bg-[#0c234b] text-white px-5 py-4 flex items-center justify-between shrink-0">
               <div className="flex items-center gap-2">
-                <CheckCircle2 className="w-5 h-5 text-emerald-400" />
                 <div>
-                  <h3 className="text-sm font-black">Event Registration Confirmed</h3>
+                  <h3 className="ttext-[11px] text-white">
+                    {slipItems.length > 1 ? `${slipItems.length} Event Slips` : 'Event Slip'} — {receiptRecord.studentName}
+                  </h3>
                   <p className="text-[11px] text-blue-200/80">
-                    Unique Application Numbers generated per competition
+                    One hall-ticket slip per competition, with its unique Application Number
                   </p>
                 </div>
               </div>
               <button
                 type="button"
-                onClick={() => setReceiptRecord(null)}
+                onClick={closeSlips}
                 className="w-7 h-7 rounded-full bg-white/10 hover:bg-white/20 flex items-center justify-center cursor-pointer"
               >
                 <X className="w-4 h-4" />
               </button>
             </div>
 
-            <div className="p-5 space-y-4 text-xs">
-              <div className="flex items-center gap-3.5 bg-slate-50 p-3 rounded-xl border border-slate-200">
-                {receiptRecord.studentPhoto ? (
-                  <img
-                    src={receiptRecord.studentPhoto}
-                    alt={receiptRecord.studentName}
-                    className="w-14 h-16 rounded-xl object-cover border border-slate-300 shrink-0"
-                  />
-                ) : (
-                  <div className="w-14 h-16 rounded-xl bg-sky-100 text-sky-900 font-black text-lg flex items-center justify-center shrink-0">
-                    {String(receiptRecord.studentName || 'S').charAt(0).toUpperCase()}
-                  </div>
-                )}
-                <div className="space-y-0.5 min-w-0">
-                  <div className="font-black text-slate-950 text-sm">{receiptRecord.studentName}</div>
-                  <div className="text-slate-600 font-semibold">
-                    {receiptRecord.className} • {receiptRecord.gender} • DOB: {receiptRecord.dob}
-                  </div>
-                  <div className="text-slate-600 font-semibold truncate">{receiptRecord.schoolName}</div>
-                  <div className="text-slate-500">
-                    Parent: {receiptRecord.parentName} ({receiptRecord.contactNumber})
-                  </div>
-                </div>
-              </div>
+<div className="flex-1 min-h-0 overflow-y-auto p-4 sm:p-5 bg-slate-100 space-y-4">              {slipItems.map((item, i) => (
+                <EventReceipt key={`${item.competition?.applicationNumber}-${i}`} {...item} />
+              ))}
+            </div>
 
-              <div className="space-y-2">
-                <div className="text-[11px] font-black uppercase tracking-wider text-slate-500">
-                  Registered Competitions & Application Numbers
-                </div>
-                {(receiptRecord.competitions || []).map((c) => (
-                  <div
-                    key={c.applicationNumber}
-                    className="flex items-center justify-between gap-2 bg-sky-50/70 border border-sky-200 rounded-xl p-2.5"
-                  >
-                    <div className="flex items-center gap-2.5">
-                      {c.photo && (
-                        <img
-                          src={c.photo}
-                          alt={c.competitionName}
-                          className="w-9 h-9 rounded-lg object-cover border border-sky-300"
-                        />
-                      )}
-                      <span className="font-black text-slate-950">{c.competitionName}</span>
-                    </div>
-                    <span className="font-mono font-black text-[#0c234b] bg-white px-2.5 py-1 rounded-lg border border-sky-200 select-all">
-                      {c.applicationNumber}
-                    </span>
-                  </div>
-                ))}
-              </div>
-
-              <div className="flex justify-end gap-2 pt-3 border-t border-slate-200">
-                <button
-                  type="button"
-                  onClick={() => window.print()}
-                  className="px-4 py-2 bg-amber-400 hover:bg-amber-300 text-[#0c234b] rounded-xl font-black inline-flex items-center gap-1.5 cursor-pointer"
-                >
-                  <Printer className="w-3.5 h-3.5" />
-                  <span>Print Slip</span>
-                </button>
-                <button
-                  type="button"
-                  onClick={() => setReceiptRecord(null)}
-                  className="px-4 py-2 bg-[#0c234b] hover:bg-[#163e7c] text-white rounded-xl font-black cursor-pointer"
-                >
-                  Done
-                </button>
-              </div>
+            <div className="flex justify-end gap-2 px-5 py-3 border-t border-slate-200 bg-white shrink-0">
+              <button
+                type="button"
+                onClick={() => window.print()}
+                className="px-4 py-2 bg-amber-400 hover:bg-amber-300 text-[#0c234b] rounded-xl text-xs font-black inline-flex items-center gap-1.5 cursor-pointer"
+              >
+                <Printer className="w-3.5 h-3.5" />
+                <span>Print Hall Ticket {slipItems.length > 1 ? 's' : ''}</span>
+              </button>
+              <button
+                type="button"
+                onClick={closeSlips}
+                className="px-4 py-2 bg-[#0c234b] hover:bg-[#163e7c] text-white rounded-xl text-xs font-black cursor-pointer"
+              >
+                Done
+              </button>
             </div>
           </div>
         </div>
