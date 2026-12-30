@@ -1,5 +1,6 @@
 // Local storage and authentication management for BSEL users
 import { verifyBranchLogin, resolveBranchDetails, cleanBranchName } from './branchAuthStorage';
+import { verifyEventBranchLogin } from './eventBranchStorage';
 import { getStoredStaff } from './staffStorage';
 import { findFranchiseCredentials } from './franchiseStorage';
 import { findSchoolCredentials } from './schoolStorage';
@@ -1351,6 +1352,22 @@ export const validateLogin = (enteredUserId, enteredPassword) => {
       return {
         success: false,
         message: branchAuthResult.message
+      };
+    }
+  }
+
+  // 2B. Official Event Branch Login Check
+  const eventBranchAuthResult = verifyEventBranchLogin(cleanId, cleanPassword);
+  if (eventBranchAuthResult) {
+    if (eventBranchAuthResult.success) {
+      return {
+        success: true,
+        user: eventBranchAuthResult.user
+      };
+    } else if (eventBranchAuthResult.isEventBranch) {
+      return {
+        success: false,
+        message: eventBranchAuthResult.message
       };
     }
   }

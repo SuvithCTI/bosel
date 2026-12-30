@@ -28,7 +28,7 @@ import {
   Mail,
   Clock,
   Printer,
-  Sparkles,
+  Tag,
   UserCheck,
   ChevronRight,
   ArrowUpRight,
@@ -39,7 +39,8 @@ import {
   ClipboardList,
   Globe,
   MessageSquare,
-  FileCheck
+  FileCheck,
+  UserPlus
 } from 'lucide-react';
 
 import AdminAchievementsModule from '../components/admin/AdminAchievementsModule';
@@ -51,6 +52,11 @@ import AdminFranchisePage from './admin/AdminFranchisePage';
 import AdminContactEnquiriesPage from './admin/AdminContactEnquiriesPage';
 import AdminPaymentsPage from './admin/AdminPaymentsPage';
 import AdminSchoolsPage from './admin/AdminSchoolsPage';
+import AdminEventBranchesPage from './admin/AdminEventBranchesPage';
+import AdminEventBranchOverviewPage from './admin/AdminEventBranchOverviewPage';
+import AdminEventStudentRegistrationPage from './admin/AdminEventStudentRegistrationPage';
+import AdminEventMarkEntryPage from './admin/AdminEventMarkEntryPage';
+import AdminEventAwardManagementPage from './admin/AdminEventAwardManagementPage';
 import AdminAchievementsPage from './admin/AdminAchievementsPage';
 import AdminBranchOverviewPage from './admin/AdminBranchOverviewPage';
 import AdminBranchStudentsPage from './admin/AdminBranchStudentsPage';
@@ -162,7 +168,9 @@ export default function AdminDashboard({ setActivePage, onLogout, onOpenCertific
       const savedRole = sessionStorage.getItem('bsel_active_admin_role');
       if (savedRole) return savedRole;
     }
-    return sessionUser?.role === 'Branch Head' ? 'Branch Head' : 'Super Admin';
+    if (sessionUser?.role === 'Branch Head') return 'Branch Head';
+    if (sessionUser?.role === 'Event Branch Head') return 'Event Branch Head';
+    return 'Super Admin';
   });
 
   const [activeBranch, setActiveBranch] = useState(() => {
@@ -173,6 +181,16 @@ export default function AdminDashboard({ setActivePage, onLogout, onOpenCertific
     return sessionUser?.branch || 'Tenkasi Regional Branch';
   });
 
+  const [activeEventBranch, setActiveEventBranch] = useState(() => {
+    if (typeof window !== 'undefined') {
+      const savedEvBranch = sessionStorage.getItem('bsel_active_event_branch');
+      if (savedEvBranch) return savedEvBranch;
+    }
+    return sessionUser?.role === 'Event Branch Head'
+      ? sessionUser?.branch || 'Tenkasi Event Branch'
+      : 'Tenkasi Event Branch';
+  });
+
   const [activeTab, setActiveTab] = useState(() => {
     if (typeof window !== 'undefined') {
       const params = new URLSearchParams(window.location.search);
@@ -181,10 +199,15 @@ export default function AdminDashboard({ setActivePage, onLogout, onOpenCertific
 
       const savedRole = sessionStorage.getItem('bsel_active_admin_role');
       if (savedRole === 'Branch Head') return 'branch_overview';
+      if (savedRole === 'Event Branch Head') return 'event_branch_overview';
     }
-    return (sessionUser?.role === 'Branch Head' || currentAdminRole === 'Branch Head')
-      ? 'branch_overview' 
-      : 'overview';
+    if (sessionUser?.role === 'Branch Head' || currentAdminRole === 'Branch Head') {
+      return 'branch_overview';
+    }
+    if (sessionUser?.role === 'Event Branch Head' || currentAdminRole === 'Event Branch Head') {
+      return 'event_branch_overview';
+    }
+    return 'overview';
   });
 
   const [usersList, setUsersList] = useState(() => getRegisteredUsers());
@@ -285,7 +308,12 @@ export default function AdminDashboard({ setActivePage, onLogout, onOpenCertific
       }
       window.scrollTo({ top: 0, behavior: 'smooth' });
     } else {
-      const fallbackTab = currentAdminRole === 'Branch Head' ? 'branch_overview' : 'overview';
+      const fallbackTab =
+        currentAdminRole === 'Branch Head'
+          ? 'branch_overview'
+          : currentAdminRole === 'Event Branch Head'
+          ? 'event_branch_overview'
+          : 'overview';
       if (activeTab !== fallbackTab) {
         setActiveTab(fallbackTab);
         if (typeof window !== 'undefined') {
@@ -489,6 +517,23 @@ export default function AdminDashboard({ setActivePage, onLogout, onOpenCertific
 
   // Update tabs when switching role
   const handleRoleSwitch = (newRole, targetBranch = null) => {
+    if (newRole === 'Event Branch Head') {
+      const evBranchToShow = targetBranch || activeEventBranch;
+      if (targetBranch) {
+        setActiveEventBranch(targetBranch);
+        if (typeof window !== 'undefined') {
+          sessionStorage.setItem('bsel_active_event_branch', targetBranch);
+        }
+      }
+      setCurrentAdminRole('Event Branch Head');
+      if (typeof window !== 'undefined') {
+        sessionStorage.setItem('bsel_active_admin_role', 'Event Branch Head');
+      }
+      handleTabSelect('event_branch_overview');
+      showToast(`Switched to Event Branch Portal (${evBranchToShow})`);
+      return;
+    }
+
     if (targetBranch) {
       setActiveBranch(targetBranch);
       if (typeof window !== 'undefined') {
@@ -516,6 +561,7 @@ export default function AdminDashboard({ setActivePage, onLogout, onOpenCertific
     if (typeof window !== 'undefined') {
       sessionStorage.removeItem('bsel_active_admin_role');
       sessionStorage.removeItem('bsel_active_branch');
+      sessionStorage.removeItem('bsel_active_event_branch');
     }
     clearActiveSession();
     if (onLogout) onLogout();
@@ -1725,17 +1771,29 @@ export default function AdminDashboard({ setActivePage, onLogout, onOpenCertific
             {/* Desktop-Only Logged-In Branch Indicator Badge */}
             <div className="hidden lg:flex items-center gap-2 bg-white/10 hover:bg-white/15 px-3 py-1.5 rounded-xl border border-white/20 backdrop-blur-xs transition min-w-0 shadow-xs">
               <div className="w-6 h-6 rounded-lg bg-amber-400/20 border border-amber-400/40 flex items-center justify-center shrink-0">
-                <Building className="w-3.5 h-3.5 text-amber-300" />
+                {currentAdminRole === 'Event Branch Head' ? (
+                  <Calendar className="w-3.5 h-3.5 text-amber-300" />
+                ) : (
+                  <Building className="w-3.5 h-3.5 text-amber-300" />
+                )}
               </div>
               <div className="flex flex-col min-w-0 leading-tight">
                 <div className="flex items-center gap-1.5">
                   <span className="w-1.5 h-1.5 rounded-full bg-emerald-400 animate-pulse shrink-0"></span>
                   <span className="text-[9px] font-black uppercase tracking-wider text-amber-300 truncate">
-                    {currentAdminRole === 'Branch Head' ? 'Logged In Branch' : 'Administrator'}
+                    {currentAdminRole === 'Branch Head'
+                      ? 'Logged In Branch'
+                      : currentAdminRole === 'Event Branch Head'
+                      ? 'Event Branch Portal'
+                      : 'Administrator'}
                   </span>
                 </div>
                 <span className="text-xs sm:text-sm font-black text-white truncate max-w-[180px] xl:max-w-xs">
-                  {currentAdminRole === 'Branch Head' ? activeBranch : 'Central Super Admin'}
+                  {currentAdminRole === 'Branch Head'
+                    ? activeBranch
+                    : currentAdminRole === 'Event Branch Head'
+                    ? activeEventBranch
+                    : 'Central Super Admin'}
                 </span>
               </div>
             </div>
@@ -1743,6 +1801,18 @@ export default function AdminDashboard({ setActivePage, onLogout, onOpenCertific
 
           {/* Controls */}
           <div className="flex items-center gap-1.5 sm:gap-2.5 shrink-0">
+            {sessionUser?.role === 'Super Admin' && currentAdminRole !== 'Super Admin' && (
+              <button
+                type="button"
+                onClick={() => handleRoleSwitch('Super Admin')}
+                className="px-2.5 sm:px-3 py-1.5 rounded-lg sm:rounded-xl text-[11px] sm:text-xs font-black bg-amber-400 hover:bg-amber-300 text-[#0c234b] transition shadow-xs cursor-pointer flex items-center gap-1 active:scale-95 whitespace-nowrap shrink-0"
+                title="Return to Super Admin Portal"
+              >
+                <ShieldCheck className="w-3.5 h-3.5 shrink-0" />
+                <span className="hidden sm:inline">Super Admin</span>
+                <span className="sm:hidden">Admin</span>
+              </button>
+            )}
             {/* View Live Website Button (Compact icon on mobile, text on sm+) */}
             <button
               onClick={() => setActivePage('home')}
@@ -1774,10 +1844,14 @@ export default function AdminDashboard({ setActivePage, onLogout, onOpenCertific
               <Building className="w-3 h-3 text-amber-300" />
             </div>
             <span className="text-[10px] font-black uppercase tracking-wider text-amber-300/90 shrink-0">
-              {currentAdminRole === 'Branch Head' ? 'Logged In:' : 'Admin Desk:'}
+              {currentAdminRole === 'Branch Head' || currentAdminRole === 'Event Branch Head' ? 'Logged In:' : 'Admin Desk:'}
             </span>
             <span className="text-xs font-black text-white truncate">
-              {currentAdminRole === 'Branch Head' ? activeBranch : 'B★SEL Central Super Admin'}
+              {currentAdminRole === 'Branch Head'
+                ? activeBranch
+                : currentAdminRole === 'Event Branch Head'
+                ? activeEventBranch
+                : 'B★SEL Central Super Admin'}
             </span>
           </div>
 
@@ -1826,7 +1900,11 @@ export default function AdminDashboard({ setActivePage, onLogout, onOpenCertific
               <div className="flex items-center gap-2">
                 <ShieldCheck className="w-4 h-4 text-amber-400" />
                 <span className="text-xs font-black">
-                  {currentAdminRole === 'Super Admin' ? 'Super Admin Desks' : `${activeBranch || 'Branch'} Desks`}
+                  {currentAdminRole === 'Super Admin'
+                    ? 'Super Admin Desks'
+                    : currentAdminRole === 'Event Branch Head'
+                    ? `${activeEventBranch || 'Event Branch'} Desks`
+                    : `${activeBranch || 'Branch'} Desks`}
                 </span>
               </div>
               <button
@@ -1842,10 +1920,18 @@ export default function AdminDashboard({ setActivePage, onLogout, onOpenCertific
             {/* Navigation Heading */}
             <div className="px-1 pt-1 flex items-center justify-between">
               <span className="text-[10px] font-black uppercase tracking-wider text-slate-400">
-                {currentAdminRole === 'Super Admin' ? 'Executive Desks' : 'Branch Management'}
+                {currentAdminRole === 'Super Admin'
+                  ? 'Executive Desks'
+                  : currentAdminRole === 'Event Branch Head'
+                  ? 'Event Branch Management'
+                  : 'Branch Management'}
               </span>
               <span className="text-[10px] font-bold text-slate-400">
-                {currentAdminRole === 'Super Admin' ? '9 Modules' : '8 Modules'}
+                {currentAdminRole === 'Super Admin'
+                  ? '10 Modules'
+                  : currentAdminRole === 'Event Branch Head'
+                  ? '5 Modules'
+                  : '8 Modules'}
               </span>
             </div>
 
@@ -1959,11 +2045,91 @@ export default function AdminDashboard({ setActivePage, onLogout, onOpenCertific
 
                   <button
                     type="button"
+                    onClick={() => handleTabSelect('event_branches')}
+                    className={`w-full flex items-center gap-2.5 px-3 py-2.5 rounded-xl text-xs font-black transition cursor-pointer text-left ${
+                      activeTab === 'event_branches'
+                        ? 'bg-[#0c234b] text-white shadow-sm ring-1 ring-amber-400/40'
+                        : 'text-slate-700 hover:bg-slate-100 hover:text-slate-950'
+                    }`}
+                  >
+                    <Calendar className={`w-4 h-4 shrink-0 ${activeTab === 'event_branches' ? 'text-amber-400' : 'text-slate-500'}`} />
+                    <span className="truncate">Event Branches</span>
+                  </button>
+
+                  <button
+                    type="button"
                     onClick={() => handleTabSelect('achievements')}
                     className={`w-full flex items-center gap-2.5 px-3 py-2.5 rounded-xl text-xs font-black transition cursor-pointer text-left ${activeTab === 'achievements' ? 'bg-[#0c234b] text-white shadow-sm ring-1 ring-amber-400/40' : 'text-slate-700 hover:bg-slate-100 hover:text-slate-950'}`}
                   >
                     <Trophy className={`w-4 h-4 shrink-0 ${activeTab === 'achievements' ? 'text-amber-400' : 'text-slate-500'}`} />
                     <span className="truncate">Achievements / Competition</span>
+                  </button>
+                </>
+              ) : currentAdminRole === 'Event Branch Head' ? (
+                <>
+                  <button
+                    type="button"
+                    onClick={() => handleTabSelect('event_branch_overview')}
+                    className={`w-full flex items-center gap-2.5 px-3 py-2.5 rounded-xl text-xs font-black transition cursor-pointer text-left ${
+                      activeTab === 'event_branch_overview'
+                        ? 'bg-[#0c234b] text-white shadow-sm ring-1 ring-amber-400/40'
+                        : 'text-slate-700 hover:bg-slate-100 hover:text-slate-950'
+                    }`}
+                  >
+                    <Trophy className={`w-4 h-4 shrink-0 ${activeTab === 'event_branch_overview' ? 'text-amber-400' : 'text-slate-500'}`} />
+                    <span className="truncate">Event Branch Overview</span>
+                  </button>
+
+                  <button
+                    type="button"
+                    onClick={() => handleTabSelect('event_branch_student_reg')}
+                    className={`w-full flex items-center gap-2.5 px-3 py-2.5 rounded-xl text-xs font-black transition cursor-pointer text-left ${
+                      activeTab === 'event_branch_student_reg'
+                        ? 'bg-[#0c234b] text-white shadow-sm ring-1 ring-amber-400/40'
+                        : 'text-slate-700 hover:bg-slate-100 hover:text-slate-950'
+                    }`}
+                  >
+                    <UserPlus className={`w-4 h-4 shrink-0 ${activeTab === 'event_branch_student_reg' ? 'text-amber-400' : 'text-slate-500'}`} />
+                    <span className="truncate">Student Registration</span>
+                  </button>
+
+                  <button
+                    type="button"
+                    onClick={() => handleTabSelect('event_branch_events')}
+                    className={`w-full flex items-center gap-2.5 px-3 py-2.5 rounded-xl text-xs font-black transition cursor-pointer text-left ${
+                      activeTab === 'event_branch_events'
+                        ? 'bg-[#0c234b] text-white shadow-sm ring-1 ring-amber-400/40'
+                        : 'text-slate-700 hover:bg-slate-100 hover:text-slate-950'
+                    }`}
+                  >
+                    <Calendar className={`w-4 h-4 shrink-0 ${activeTab === 'event_branch_events' ? 'text-amber-400' : 'text-slate-500'}`} />
+                    <span className="truncate">Events & Competitions</span>
+                  </button>
+
+                  <button
+                    type="button"
+                    onClick={() => handleTabSelect('event_branch_marks')}
+                    className={`w-full flex items-center gap-2.5 px-3 py-2.5 rounded-xl text-xs font-black transition cursor-pointer text-left ${
+                      activeTab === 'event_branch_marks'
+                        ? 'bg-[#0c234b] text-white shadow-sm ring-1 ring-amber-400/40'
+                        : 'text-slate-700 hover:bg-slate-100 hover:text-slate-950'
+                    }`}
+                  >
+                    <Award className={`w-4 h-4 shrink-0 ${activeTab === 'event_branch_marks' ? 'text-amber-400' : 'text-slate-500'}`} />
+                    <span className="truncate">Event Day / Mark Entry</span>
+                  </button>
+
+                  <button
+                    type="button"
+                    onClick={() => handleTabSelect('event_branch_awards')}
+                    className={`w-full flex items-center gap-2.5 px-3 py-2.5 rounded-xl text-xs font-black transition cursor-pointer text-left ${
+                      activeTab === 'event_branch_awards'
+                        ? 'bg-[#0c234b] text-white shadow-sm ring-1 ring-amber-400/40'
+                        : 'text-slate-700 hover:bg-slate-100 hover:text-slate-950'
+                    }`}
+                  >
+                    <Tag className={`w-4 h-4 shrink-0 ${activeTab === 'event_branch_awards' ? 'text-amber-400' : 'text-slate-500'}`} />
+                    <span className="truncate">Award Categories</span>
                   </button>
                 </>
               ) : (
@@ -2175,6 +2341,8 @@ export default function AdminDashboard({ setActivePage, onLogout, onOpenCertific
               handleDeleteEvent={handleDeleteEvent}
               eventSearch={eventSearch}
               setEventSearch={setEventSearch}
+              canManageEvents={true}
+              showToast={showToast}
             />
           )}
 
@@ -2227,6 +2395,16 @@ export default function AdminDashboard({ setActivePage, onLogout, onOpenCertific
               schoolsList={schoolsList}
               setShowAddSchoolModal={setShowAddSchoolModal}
               setActiveBranch={setActiveBranch}
+              handleRoleSwitch={handleRoleSwitch}
+              showToast={showToast}
+            />
+          )}
+
+          {/* SUPER ADMIN: TAB 7B - EVENT BRANCHES NETWORK */}
+          {currentAdminRole === 'Super Admin' && activeTab === 'event_branches' && (
+            <AdminEventBranchesPage
+              eventsList={eventsList}
+              setActiveEventBranch={setActiveEventBranch}
               handleRoleSwitch={handleRoleSwitch}
               showToast={showToast}
             />
@@ -2352,6 +2530,57 @@ export default function AdminDashboard({ setActivePage, onLogout, onOpenCertific
             />
           )}
 
+          {/* EVENT BRANCH HEAD PORTAL TABS */}
+          {currentAdminRole === 'Event Branch Head' && activeTab === 'event_branch_overview' && (
+            <AdminEventBranchOverviewPage
+              activeEventBranch={activeEventBranch}
+              eventsList={eventsList}
+              studentsList={usersList.filter(isStudentUser)}
+              paymentsList={paymentsList}
+              handleTabSelect={handleTabSelect}
+              setShowAddEventModal={setShowAddEventModal}
+            />
+          )}
+
+          {currentAdminRole === 'Event Branch Head' && activeTab === 'event_branch_student_reg' && (
+            <AdminEventStudentRegistrationPage
+              activeEventBranch={activeEventBranch}
+              eventsList={eventsList}
+              schoolsList={schoolsList}
+              initialView="both"
+              showToast={showToast}
+            />
+          )}
+
+          {currentAdminRole === 'Event Branch Head' && activeTab === 'event_branch_events' && (
+            <AdminEventsPage
+              filteredEvents={filteredEvents}
+              eventsList={eventsList}
+              setEditingEvent={setEditingEvent}
+              setShowAddEventModal={setShowAddEventModal}
+              handleDeleteEvent={handleDeleteEvent}
+              eventSearch={eventSearch}
+              setEventSearch={setEventSearch}
+              onOpenStudentRegistration={() => handleTabSelect('event_branch_student_reg')}
+              canManageEvents={false}
+              showToast={showToast}
+            />
+          )}
+
+          {currentAdminRole === 'Event Branch Head' && activeTab === 'event_branch_marks' && (
+            <AdminEventMarkEntryPage
+              eventsList={eventsList}
+              showToast={showToast}
+            />
+          )}
+
+          {currentAdminRole === 'Event Branch Head' && activeTab === 'event_branch_awards' && (
+            <AdminEventAwardManagementPage
+              eventsList={eventsList}
+              showToast={showToast}
+            />
+          )}
+
         </main>
       </div>
 
@@ -2414,6 +2643,57 @@ export default function AdminDashboard({ setActivePage, onLogout, onOpenCertific
               </button>
 
               {/* Branch Tab 5: More Desks Drawer */}
+              <button
+                type="button"
+                onClick={() => setMobileSidebarOpen(true)}
+                className="flex flex-col items-center justify-center gap-0.5 text-[10px] font-bold text-slate-300 hover:text-white transition cursor-pointer"
+              >
+                <Menu className="w-4 h-4" />
+                <span>More</span>
+              </button>
+            </>
+          ) : currentAdminRole === 'Event Branch Head' ? (
+            <>
+              <button
+                type="button"
+                onClick={() => handleTabSelect('event_branch_overview')}
+                className={`flex flex-col items-center justify-center gap-0.5 text-[10px] font-bold transition cursor-pointer ${
+                  activeTab === 'event_branch_overview' ? 'text-amber-400 bg-white/10' : 'text-slate-300 hover:text-white'
+                }`}
+              >
+                <Trophy className="w-4 h-4" />
+                <span>Overview</span>
+              </button>
+              <button
+                type="button"
+                onClick={() => handleTabSelect('event_branch_student_reg')}
+                className={`flex flex-col items-center justify-center gap-0.5 text-[10px] font-bold transition cursor-pointer ${
+                  activeTab === 'event_branch_student_reg' ? 'text-amber-400 bg-white/10' : 'text-slate-300 hover:text-white'
+                }`}
+              >
+                <UserPlus className="w-4 h-4" />
+                <span>Register</span>
+              </button>
+              <button
+                type="button"
+                onClick={() => handleTabSelect('event_branch_events')}
+                className={`flex flex-col items-center justify-center gap-0.5 text-[10px] font-bold transition cursor-pointer ${
+                  activeTab === 'event_branch_events' ? 'text-amber-400 bg-white/10' : 'text-slate-300 hover:text-white'
+                }`}
+              >
+                <Calendar className="w-4 h-4" />
+                <span>Events</span>
+              </button>
+              <button
+                type="button"
+                onClick={() => handleTabSelect('event_branch_marks')}
+                className={`flex flex-col items-center justify-center gap-0.5 text-[10px] font-bold transition cursor-pointer ${
+                  activeTab === 'event_branch_marks' ? 'text-amber-400 bg-white/10' : 'text-slate-300 hover:text-white'
+                }`}
+              >
+                <Award className="w-4 h-4" />
+                <span>Marks</span>
+              </button>
               <button
                 type="button"
                 onClick={() => setMobileSidebarOpen(true)}

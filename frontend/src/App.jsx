@@ -432,7 +432,7 @@ export default function App() {
   useEffect(() => {
     const session = getActiveSession();
     if (activePage === 'admin') {
-      if (!session || (session.role !== 'Super Admin' && session.role !== 'Branch Head')) {
+      if (!session || (session.role !== 'Super Admin' && session.role !== 'Branch Head' && session.role !== 'Event Branch Head')) {
         setActivePage('login');
       }
     } else if (activePage === 'staff') {
@@ -455,6 +455,7 @@ export default function App() {
     if (typeof window !== 'undefined') {
       sessionStorage.removeItem('bsel_active_admin_role');
       sessionStorage.removeItem('bsel_active_branch');
+      sessionStorage.removeItem('bsel_active_event_branch');
       sessionStorage.removeItem('bsel_current_page');
       if (window.location.hash && (window.location.hash.includes('admin') || window.location.hash.includes('staff') || window.location.hash.includes('franchise') || window.location.hash.includes('school'))) {
         try {

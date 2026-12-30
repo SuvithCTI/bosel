@@ -278,7 +278,7 @@ export default function LoginPage({
   const [currentUser, setCurrentUser] = useState(() => {
     const session = getActiveSession();
 
-    if (!session || session.role === 'Super Admin' || session.role === 'Branch Head' || session.role === 'Staff' || session.role === 'Franchise' || session.role === 'School') {
+    if (!session || session.role === 'Super Admin' || session.role === 'Branch Head' || session.role === 'Event Branch Head' || session.role === 'Staff' || session.role === 'Franchise' || session.role === 'School') {
       return null;
     }
 
@@ -325,7 +325,7 @@ export default function LoginPage({
     const syncSession = () => {
       const session = getActiveSession();
 
-      if (session && session.role !== 'Super Admin' && session.role !== 'Branch Head' && session.role !== 'Staff' && session.role !== 'Franchise' && session.role !== 'School') {
+      if (session && session.role !== 'Super Admin' && session.role !== 'Branch Head' && session.role !== 'Event Branch Head' && session.role !== 'Staff' && session.role !== 'Franchise' && session.role !== 'School') {
         setCurrentUser(normalizeStudent(session));
       } else {
         setCurrentUser(null);
@@ -407,13 +407,17 @@ export default function LoginPage({
     }
 
     if (!authUser) {
+      if (localResult.message) {
+        setErrorMessage(localResult.message);
+        return;
+      }
       const cleanDigits = userId.replace(/\D/g, '');
       if (cleanDigits.length === 10 && !isPhoneNumberRegistered(cleanDigits) && !userId.toLowerCase().startsWith('admin') && !userId.toLowerCase().startsWith('branch') && !userId.toLowerCase().startsWith('staff') && !userId.toLowerCase().startsWith('franchise') && !userId.toLowerCase().startsWith('school')) {
         setErrorMessage(`Mobile number "${cleanDigits}" is not registered. Only candidates who have filled the admission form and received credentials can log in. Please click 'Fill Admission Form to Enroll' below.`);
         return;
       }
       setErrorMessage(
-        localResult.message || `Account not found for "${userId.trim()}". Only candidates who have completed admission registration and received official credentials can log in.`
+        `Account not found for "${userId.trim()}". Only candidates who have completed admission registration and received official credentials can log in.`
       );
       return;
     }
@@ -428,8 +432,8 @@ export default function LoginPage({
       localStorage.removeItem('bsel_remember_user');
     }
 
-    // Keep the existing Super Admin navigation.
-    if (authUser.role === 'Super Admin' || authUser.role === 'Branch Head') {
+    // Keep the existing Super Admin / Branch / Event Branch navigation.
+    if (authUser.role === 'Super Admin' || authUser.role === 'Branch Head' || authUser.role === 'Event Branch Head') {
       setActiveSession(authUser);
       setActivePage('admin');
       return;
