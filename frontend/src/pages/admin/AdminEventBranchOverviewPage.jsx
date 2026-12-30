@@ -1,34 +1,20 @@
-import React, { useState, useEffect } from 'react';
+import React from 'react';
 import {
-  Calendar,
   Trophy,
-  ArrowRight,
   MapPin,
   ShieldCheck,
-  Ticket,
   UserPlus,
-  Award,
-  Sparkles
 } from 'lucide-react';
-import { getStoredEventBranches, getStoredEventRegistrations } from '../../utils/eventBranchStorage';
+import { getStoredEventBranches } from '../../utils/eventBranchStorage';
+import AdminEventStudentRegistrationPage from './AdminEventStudentRegistrationPage';
 
 export default function AdminEventBranchOverviewPage({
   activeEventBranch = 'Tenkasi Event Branch',
   eventsList = [],
+  schoolsList = [],
   handleTabSelect,
+  showToast = () => {},
 }) {
-  const [eventRegistrations, setEventRegistrations] = useState(() => getStoredEventRegistrations());
-
-  useEffect(() => {
-    const syncRegs = () => setEventRegistrations(getStoredEventRegistrations());
-    window.addEventListener('bsel_event_registrations_updated', syncRegs);
-    window.addEventListener('storage', syncRegs);
-    return () => {
-      window.removeEventListener('bsel_event_registrations_updated', syncRegs);
-      window.removeEventListener('storage', syncRegs);
-    };
-  }, []);
-
   const allEventBranches = getStoredEventBranches();
   const branchInfo =
     allEventBranches.find(
@@ -36,21 +22,6 @@ export default function AdminEventBranchOverviewPage({
         b.branchName?.toLowerCase() === String(activeEventBranch).toLowerCase() ||
         b.name?.toLowerCase() === String(activeEventBranch).toLowerCase()
     ) || allEventBranches[0];
-
-  const branchClean = String(branchInfo?.branchName || activeEventBranch || '')
-    .toLowerCase()
-    .replace(/b★sel|\bevent\b|\bbranch\b/g, '')
-    .trim();
-  const branchRegistrations = eventRegistrations.filter((r) => {
-    if (!branchClean) return true;
-    const regBranch = String(r?.eventBranch || '').toLowerCase();
-    return !regBranch || regBranch.includes(branchClean);
-  });
-  const totalCompetitionEntries = branchRegistrations.reduce(
-    (sum, r) => sum + (Array.isArray(r.competitions) ? r.competitions.length : 1),
-    0
-  );
-  const displayedRegCount = branchRegistrations.length > 0 ? totalCompetitionEntries : 0;
 
   return (
     <div className="space-y-4 animate-in fade-in duration-200">
@@ -104,104 +75,15 @@ export default function AdminEventBranchOverviewPage({
         </div>
       </div>
 
-      {/* KPI Summary Cards */}
-      <div className="grid grid-cols-1 sm:grid-cols-2 gap-3 sm:gap-4">
-        <button
-          type="button"
-          onClick={() => handleTabSelect?.('event_branch_events')}
-          className="bg-white p-4 rounded-2xl border border-slate-200 shadow-sm hover:shadow-md transition text-left cursor-pointer group"
-        >
-          <div className="flex items-center justify-between">
-            <div className="w-9 h-9 rounded-xl bg-amber-50 border border-amber-200 flex items-center justify-center text-amber-600">
-              <Calendar className="w-4 h-4" />
-            </div>
-            <ArrowRight className="w-4 h-4 text-slate-300 group-hover:text-amber-500 transition" />
-          </div>
-          <div className="mt-3">
-            <div className="text-2xl font-black text-slate-950">{eventsList.length}</div>
-            <div className="text-xs font-bold text-slate-500 mt-0.5">Active Events & Competitions</div>
-          </div>
-        </button>
-
-        <button
-          type="button"
-          onClick={() => handleTabSelect?.('event_branch_student_reg')}
-          className="bg-white p-4 rounded-2xl border border-slate-200 shadow-sm hover:shadow-md transition text-left cursor-pointer group"
-        >
-          <div className="flex items-center justify-between">
-            <div className="w-9 h-9 rounded-xl bg-sky-50 border border-sky-200 flex items-center justify-center text-sky-600">
-              <Ticket className="w-4 h-4" />
-            </div>
-            <ArrowRight className="w-4 h-4 text-slate-300 group-hover:text-sky-600 transition" />
-          </div>
-          <div className="mt-3">
-            <div className="text-2xl font-black text-slate-950">
-              {displayedRegCount}
-            </div>
-            <div className="text-xs font-bold text-slate-500 mt-0.5">
-              {branchRegistrations.length > 0
-                ? `${branchRegistrations.length} Students • ${totalCompetitionEntries} Applications`
-                : 'Registered Candidates'}
-            </div>
-          </div>
-        </button>
-      </div>
-
-      {/* Quick Actions */}
-      <div className="bg-white p-4 rounded-2xl border border-slate-200 shadow-sm">
-        <h3 className="text-xs font-black uppercase tracking-wider text-slate-500 mb-3">
-          Event Branch Operations
-        </h3>
-        <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-4 gap-2.5">
-          <button
-            type="button"
-            onClick={() => handleTabSelect?.('event_branch_student_reg')}
-            className="flex items-center justify-between px-3.5 py-2.5 rounded-xl bg-slate-50 hover:bg-indigo-50 border border-slate-200 hover:border-indigo-300 text-xs font-black text-slate-800 transition cursor-pointer"
-          >
-            <span className="flex items-center gap-2">
-              <UserPlus className="w-4 h-4 text-indigo-600" />
-              Student Registration
-            </span>
-            <ArrowRight className="w-3.5 h-3.5 text-slate-400" />
-          </button>
-
-          <button
-            type="button"
-            onClick={() => handleTabSelect?.('event_branch_events')}
-            className="flex items-center justify-between px-3.5 py-2.5 rounded-xl bg-slate-50 hover:bg-amber-50 border border-slate-200 hover:border-amber-300 text-xs font-black text-slate-800 transition cursor-pointer"
-          >
-            <span className="flex items-center gap-2">
-              <Calendar className="w-4 h-4 text-amber-500" />
-              Events & Competitions
-            </span>
-            <ArrowRight className="w-3.5 h-3.5 text-slate-400" />
-          </button>
-
-          <button
-            type="button"
-            onClick={() => handleTabSelect?.('event_branch_marks')}
-            className="flex items-center justify-between px-3.5 py-2.5 rounded-xl bg-slate-50 hover:bg-emerald-50 border border-slate-200 hover:border-emerald-300 text-xs font-black text-slate-800 transition cursor-pointer"
-          >
-            <span className="flex items-center gap-2">
-              <Award className="w-4 h-4 text-emerald-600" />
-              Event Day / Mark Entry
-            </span>
-            <ArrowRight className="w-3.5 h-3.5 text-slate-400" />
-          </button>
-
-          <button
-            type="button"
-            onClick={() => handleTabSelect?.('event_branch_awards')}
-            className="flex items-center justify-between px-3.5 py-2.5 rounded-xl bg-slate-50 hover:bg-amber-50 border border-slate-200 hover:border-amber-300 text-xs font-black text-slate-800 transition cursor-pointer"
-          >
-            <span className="flex items-center gap-2">
-              <Sparkles className="w-4 h-4 text-amber-500" />
-              Award Categories
-            </span>
-            <ArrowRight className="w-3.5 h-3.5 text-slate-400" />
-          </button>
-        </div>
-      </div>
+      {/* Inline Event Student Registration Form */}
+      <AdminEventStudentRegistrationPage
+        activeEventBranch={activeEventBranch}
+        eventsList={eventsList}
+        schoolsList={schoolsList}
+        initialView="form"
+        hideHeader={true}
+        showToast={showToast}
+      />
     </div>
   );
 }

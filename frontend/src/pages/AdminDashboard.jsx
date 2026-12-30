@@ -2535,10 +2535,12 @@ export default function AdminDashboard({ setActivePage, onLogout, onOpenCertific
             <AdminEventBranchOverviewPage
               activeEventBranch={activeEventBranch}
               eventsList={eventsList}
+              schoolsList={schoolsList}
               studentsList={usersList.filter(isStudentUser)}
               paymentsList={paymentsList}
               handleTabSelect={handleTabSelect}
               setShowAddEventModal={setShowAddEventModal}
+              showToast={showToast}
             />
           )}
 
@@ -2547,7 +2549,7 @@ export default function AdminDashboard({ setActivePage, onLogout, onOpenCertific
               activeEventBranch={activeEventBranch}
               eventsList={eventsList}
               schoolsList={schoolsList}
-              initialView="both"
+              initialView="list"
               showToast={showToast}
             />
           )}

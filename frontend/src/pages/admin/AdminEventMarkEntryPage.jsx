@@ -659,13 +659,6 @@ export default function AdminEventMarkEntryPage({
                         </button>
                       )}
                     </div>
-
-                    {vals.saved?.enteredBy && (
-                      <div className="text-[10px] text-slate-500 font-semibold">
-                        Last updated by <strong>{vals.saved.enteredBy}</strong> •{' '}
-                        {formatTimestamp(vals.saved.updatedAt)}
-                      </div>
-                    )}
                   </div>
                 );
               })}
@@ -684,7 +677,6 @@ export default function AdminEventMarkEntryPage({
                     <th className="py-3 px-3 w-24 text-center">Percentage</th>
                     <th className="py-3 px-3">Auto Award</th>
                     <th className="py-3 px-3">Remarks (Optional)</th>
-                    <th className="py-3 px-3">Entered / Edited By</th>
                     {!isLocked && <th className="py-3 px-4 text-right">Action</th>}
                   </tr>
                 </thead>
@@ -792,21 +784,6 @@ export default function AdminEventMarkEntryPage({
                             placeholder="Optional remarks..."
                             className="w-full min-w-[140px] px-2.5 py-1.5 rounded-lg border border-slate-300 bg-white font-semibold text-slate-800 disabled:bg-slate-100 outline-none focus:border-[#0c234b]"
                           />
-                        </td>
-
-                        <td className="py-3 px-3 whitespace-nowrap">
-                          {vals.saved?.enteredBy ? (
-                            <div>
-                              <div className="font-bold text-slate-900 text-[11px]">
-                                {vals.saved.enteredBy}
-                              </div>
-                              <div className="text-[10px] text-slate-500">
-                                {formatTimestamp(vals.saved.updatedAt)}
-                              </div>
-                            </div>
-                          ) : (
-                            <span className="text-[11px] text-slate-400 font-semibold">Pending</span>
-                          )}
                         </td>
 
                         {!isLocked && (

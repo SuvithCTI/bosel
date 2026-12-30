@@ -23,10 +23,36 @@ import {
   generateUniqueEventApplicationNumber,
   addEventStudentRegistration,
   deleteEventStudentRegistration,
+  getStoredCompetitionSchedules,
+  getCompetitionStorageKey,
+  parseEventDateToInput,
+  formatTime12h,
 } from '../../utils/eventBranchStorage';
 import { getActiveSession } from '../../utils/authStorage';
 
 const CLASS_OPTIONS = ACADEMIC_STAGES.map((s) => s.className);
+const LEVEL_OPTIONS = [
+  'Level 1',
+  'Level 2',
+  'Level 3',
+  'Level 4',
+  'Level 5',
+  'Level 6',
+  'Level 7',
+  'Level 8',
+  'Junior',
+  'Senior',
+  'Open',
+];
+const ENTRY_CATEGORY_OPTIONS = ['Individual', 'Team', 'Group A', 'Group B', 'Group C'];
+
+const formatHallTicketDate = (raw) => {
+  const s = String(raw || '').trim();
+  if (!s) return '';
+  const iso = s.match(/^(\d{4})-(\d{2})-(\d{2})$/);
+  if (iso) return `${iso[3]}-${iso[2]}-${iso[1]}`;
+  return s;
+};
 
 const resolveAutomaticSchoolName = (activeEventBranch, schoolsList = []) => {
   const session = getActiveSession();
@@ -64,14 +90,15 @@ export default function AdminEventStudentRegistrationPage({
   activeEventBranch = 'Tenkasi Event Branch',
   eventsList = null,
   schoolsList = [],
-  initialView = 'both', // 'form' | 'list' | 'both'
+  initialView = 'form', // 'form' | 'list' | 'both'
+  hideHeader = false,
   showToast = () => {},
 }) {
   const [storedEvents, setStoredEvents] = useState(() => getStoredEvents());
   const [registrations, setRegistrations] = useState(() => getStoredEventRegistrations());
+  const [schedulesMap, setSchedulesMap] = useState(() => getStoredCompetitionSchedules());
   const [viewOverride, setViewOverride] = useState(null);
-  const viewMode =
-    viewOverride && viewOverride.forInitial === initialView ? viewOverride.mode : initialView;
+  const viewMode = 'list';
   const setViewMode = (mode) => setViewOverride({ forInitial: initialView, mode });
 
   const competitions = useMemo(() => {
@@ -93,6 +120,7 @@ export default function AdminEventStudentRegistrationPage({
         category: ev?.category || 'Competition',
         date: ev?.date || '',
         place: ev?.place || '',
+        venue: ev?.venue || '',
         fee: ev?.fee || '',
         code: `${catLetters}${numPart}`,
       };
@@ -109,6 +137,8 @@ export default function AdminEventStudentRegistrationPage({
   const [dob, setDob] = useState('');
   const [gender, setGender] = useState('Male');
   const [className, setClassName] = useState('Class 1');
+  const [level, setLevel] = useState('Level 1');
+  const [entryCategory, setEntryCategory] = useState('Individual');
   const [customSchoolName, setCustomSchoolName] = useState('');
   const [isSchoolCustom, setIsSchoolCustom] = useState(false);
   const schoolName = isSchoolCustom ? customSchoolName : autoSchoolName;
@@ -135,19 +165,24 @@ export default function AdminEventStudentRegistrationPage({
   useEffect(() => {
     const syncEvents = () => setStoredEvents(getStoredEvents());
     const syncRegistrations = () => setRegistrations(getStoredEventRegistrations());
+    const syncSchedules = () => setSchedulesMap(getStoredCompetitionSchedules());
     window.addEventListener('bsel_events_updated', syncEvents);
     window.addEventListener('bsel_event_registrations_updated', syncRegistrations);
+    window.addEventListener('bsel_event_schedules_updated', syncSchedules);
     window.addEventListener('storage', syncEvents);
     window.addEventListener('storage', syncRegistrations);
+    window.addEventListener('storage', syncSchedules);
     return () => {
       window.removeEventListener('bsel_events_updated', syncEvents);
       window.removeEventListener('bsel_event_registrations_updated', syncRegistrations);
+      window.removeEventListener('bsel_event_schedules_updated', syncSchedules);
       window.removeEventListener('storage', syncEvents);
       window.removeEventListener('storage', syncRegistrations);
+      window.removeEventListener('storage', syncSchedules);
     };
   }, []);
 
-  // Find the event details (place, date, category) for a competition
+  // Find the event details (venue, place, date, category) for a competition
   // Falls back to matching by name for registrations saved before competitionId existed
   const eventFor = (compId, compName = '') => {
     return (
@@ -157,17 +192,54 @@ export default function AdminEventStudentRegistrationPage({
     );
   };
 
-  // One hall ticket per competition the student is registered for
-   // One hall ticket per student, listing all of their competitions
+  // One hall ticket per student, listing all of their competitions & schedule details
   const buildSlipItems = (reg) => {
     const comps = reg.competitions || [];
     if (comps.length === 0) return [];
 
+    const latestSchedules =
+      typeof window !== 'undefined' ? getStoredCompetitionSchedules() : schedulesMap;
     const events = comps.map((c) => eventFor(c.competitionId, c.competitionName));
     const unique = (list) =>
       Array.from(new Set(list.map((v) => String(v || '').trim()).filter(Boolean)));
 
     const appNos = unique(comps.map((c) => c.applicationNumber));
+    const venues = unique(events.map((e) => e.venue || e.place));
+    const dates = unique(
+      comps.map((c, idx) => {
+        const ev = events[idx];
+        const key = getCompetitionStorageKey(ev) || c.competitionId || '';
+        const sched = key ? latestSchedules[key] : null;
+        const slot = sched?.slots?.[c.applicationNumber];
+        const rawDate = slot?.slotDate || sched?.eventDate || parseEventDateToInput(ev.date) || ev.date;
+        return formatHallTicketDate(rawDate);
+      })
+    );
+    const times = unique(
+      comps.map((c, idx) => {
+        const ev = events[idx];
+        const key = getCompetitionStorageKey(ev) || c.competitionId || '';
+        const sched = key ? latestSchedules[key] : null;
+        const slot = sched?.slots?.[c.applicationNumber];
+        if (slot?.startTime) return formatTime12h(slot.startTime);
+        return slot?.timeSlot || '';
+      })
+    );
+    const durations = unique(
+      comps.map((c, idx) => {
+        const ev = events[idx];
+        const key = getCompetitionStorageKey(ev) || c.competitionId || '';
+        const sched = key ? latestSchedules[key] : null;
+        const mins = Number(sched?.durationMinutes);
+        return mins > 0 ? `${mins} Min` : '';
+      })
+    );
+    const levels = unique(
+      comps.map((c) => c.level || reg.level || reg.className || '')
+    );
+    const entryCats = unique(
+      comps.map((c) => c.entryCategory || reg.entryCategory || 'Individual')
+    );
 
     return [
       {
@@ -176,11 +248,16 @@ export default function AdminEventStudentRegistrationPage({
           competitionName: unique(comps.map((c) => c.competitionName)).join(', '),
           applicationNumber: appNos.join(' / '),
           photo: comps.find((c) => c.photo)?.photo || null,
+          level: levels.join(', '),
+          category: entryCats.join(', '),
         },
         event: {
-          place: unique(events.map((e) => e.place)).join(', '),
-          date: unique(events.map((e) => e.date)).join(', '),
-          category: unique(events.map((e) => e.category)).join(', '),
+          place: venues.join(', '),
+          date: dates.join(', '),
+          time: times.join(', '),
+          duration: durations.join(', '),
+          level: levels.join(', '),
+          category: entryCats.join(', '),
         },
         hallTicketNo: appNos[0],
       },
@@ -297,6 +374,8 @@ export default function AdminEventStudentRegistrationPage({
       dob,
       gender,
       className,
+      level,
+      entryCategory,
       schoolName: schoolName || autoSchoolName,
       eventBranch: activeEventBranch,
       studentPhoto,
@@ -319,6 +398,8 @@ export default function AdminEventStudentRegistrationPage({
       setDob('');
       setGender('Male');
       setClassName('Class 1');
+      setLevel('Level 1');
+      setEntryCategory('Individual');
       setIsSchoolCustom(false);
       setCustomSchoolName('');
       setStudentPhoto(null);
@@ -390,42 +471,23 @@ export default function AdminEventStudentRegistrationPage({
       <EventSlipPrintArea items={slipItems} />
 
       {/* Header Banner */}
-      <div className="bg-white p-3.5 sm:p-4.5 rounded-2xl border border-slate-200 shadow-sm flex flex-col sm:flex-row items-start sm:items-center justify-between gap-3">
-        <div>
-          <h2 className="text-sm sm:text-base font-black text-slate-950 flex items-center gap-2">
-            <Trophy className="w-4 h-4 sm:w-5 sm:h-5 text-amber-500 shrink-0" />
-            <span>Event Student Registration</span>
-          </h2>
-          <p className="text-[11px] sm:text-xs text-slate-500 mt-0.5">
-            Register students for single or multiple competitions with automatic school mapping, unique Application Numbers, and separate competition photo uploads.
-          </p>
-        </div>
+      {!hideHeader && (
+        <div className="bg-white p-3.5 sm:p-4.5 rounded-2xl border border-slate-200 shadow-sm flex flex-col sm:flex-row items-start sm:items-center justify-between gap-3">
+          <div>
+            <h2 className="text-sm sm:text-base font-black text-slate-950 flex items-center gap-2">
+              <Trophy className="w-4 h-4 sm:w-5 sm:h-5 text-amber-500 shrink-0" />
+              <span>Event Student Registration</span>
+            </h2>
+            <p className="text-[11px] sm:text-xs text-slate-500 mt-0.5">
+              View and manage registered students, school mappings, and unique Application Numbers.
+            </p>
+          </div>
 
-        <div className="flex items-center gap-1.5 bg-slate-100 p-1 rounded-xl border border-slate-200 w-full sm:w-auto">
-          <button
-            type="button"
-            onClick={() => setViewMode('both')}
-            className={`flex-1 sm:flex-initial px-3 py-1.5 rounded-lg text-[11px] font-black transition cursor-pointer ${
-              viewMode === 'both' || viewMode === 'form'
-                ? 'bg-[#0c234b] text-white shadow-xs'
-                : 'text-slate-600 hover:text-slate-900'
-            }`}
-          >
-            Registration Form
-          </button>
-          <button
-            type="button"
-            onClick={() => setViewMode('list')}
-            className={`flex-1 sm:flex-initial px-3 py-1.5 rounded-lg text-[11px] font-black transition cursor-pointer ${
-              viewMode === 'list'
-                ? 'bg-[#0c234b] text-white shadow-xs'
-                : 'text-slate-600 hover:text-slate-900'
-            }`}
-          >
+          <span className="px-3 py-1.5 rounded-xl bg-[#0c234b] text-white text-[11px] font-black shadow-xs shrink-0">
             Registrations ({registrations.length})
-          </button>
+          </span>
         </div>
-      </div>
+      )}
 
       {/* =====================================================================
           EVENT STUDENT REGISTRATION FORM
@@ -516,8 +578,44 @@ export default function AdminEventStudentRegistrationPage({
                   </select>
                 </div>
 
+                {/* Level */}
+                <div>
+                  <label className="block font-black text-slate-800 mb-1">
+                    Level <span className="text-rose-600">*</span>
+                  </label>
+                  <select
+                    value={level}
+                    onChange={(e) => setLevel(e.target.value)}
+                    className="w-full px-3 py-2 bg-slate-50 border border-slate-300 rounded-xl font-semibold text-slate-900 focus:bg-white focus:border-[#0c234b] focus:ring-2 focus:ring-[#0c234b]/10 outline-none cursor-pointer"
+                  >
+                    {LEVEL_OPTIONS.map((lvl) => (
+                      <option key={lvl} value={lvl}>
+                        {lvl}
+                      </option>
+                    ))}
+                  </select>
+                </div>
+
+                {/* Entry Category (CAT) */}
+                <div>
+                  <label className="block font-black text-slate-800 mb-1">
+                    Category (CAT) <span className="text-rose-600">*</span>
+                  </label>
+                  <select
+                    value={entryCategory}
+                    onChange={(e) => setEntryCategory(e.target.value)}
+                    className="w-full px-3 py-2 bg-slate-50 border border-slate-300 rounded-xl font-semibold text-slate-900 focus:bg-white focus:border-[#0c234b] focus:ring-2 focus:ring-[#0c234b]/10 outline-none cursor-pointer"
+                  >
+                    {ENTRY_CATEGORY_OPTIONS.map((cat) => (
+                      <option key={cat} value={cat}>
+                        {cat}
+                      </option>
+                    ))}
+                  </select>
+                </div>
+
                 {/* School Name (Automatic) */}
-                <div className="sm:col-span-2">
+                <div className="sm:col-span-2 md:col-span-1">
                   <div className="flex items-center justify-between mb-1">
                     <label className="font-black text-slate-800 flex items-center gap-1.5">
                       <School className="w-3.5 h-3.5 text-sky-700" />
@@ -936,9 +1034,19 @@ export default function AdminEventStudentRegistrationPage({
                       </td>
 
                       <td className="py-3 px-3 whitespace-nowrap">
-                        <span className="inline-block px-2 py-0.5 rounded-full bg-amber-50 border border-amber-200 text-amber-900 font-black text-[10px]">
-                          {reg.className}
-                        </span>
+                        <div className="flex flex-wrap items-center gap-1">
+                          <span className="inline-block px-2 py-0.5 rounded-full bg-amber-50 border border-amber-200 text-amber-900 font-black text-[10px]">
+                            {reg.className}
+                          </span>
+                          {(reg.level || reg.competitions?.[0]?.level) && (
+                            <span className="inline-block px-2 py-0.5 rounded-full bg-sky-50 border border-sky-200 text-sky-900 font-black text-[10px]">
+                              {reg.level || reg.competitions?.[0]?.level}
+                            </span>
+                          )}
+                          <span className="inline-block px-2 py-0.5 rounded-full bg-slate-100 border border-slate-200 text-slate-700 font-black text-[10px]">
+                            {reg.entryCategory || 'Individual'}
+                          </span>
+                        </div>
                         <div className="text-[11px] text-slate-500 mt-1">
                           {reg.gender} • {reg.dob}
                         </div>

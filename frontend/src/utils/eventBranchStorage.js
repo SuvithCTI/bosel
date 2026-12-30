@@ -459,7 +459,7 @@ export const DEFAULT_DEMO_EVENT_REGISTRATIONS = [
         competitionId: 'ev-01',
         competitionName: 'Number Ninjas',
         code: 'AB01',
-        applicationNumber: `BSEL-APP-AB01-${new Date().getFullYear()}-0001`,
+        applicationNumber: 'BSEL-AB0001',
         photo: null,
       },
     ],
@@ -539,6 +539,15 @@ export const deleteEventCompetition = (compId) => {
   return updated;
 };
 
+const normalizeLegacyEventAppNumber = (appNo = '', fallbackCode = 'EV') => {
+  const raw = String(appNo || '').trim();
+  const match = raw.match(/^BSEL-APP-([A-Za-z]+)\d*-\d{4}-(\d+)$/i);
+  if (!match) return raw;
+  const prefix = (match[1] || fallbackCode || 'EV').replace(/[^A-Za-z]/g, '').toUpperCase().slice(0, 2) || 'EV';
+  const seq = String(match[2] || '1').padStart(4, '0');
+  return `BSEL-${prefix}${seq}`;
+};
+
 export const getStoredEventRegistrations = () => {
   if (typeof window === 'undefined') return DEFAULT_DEMO_EVENT_REGISTRATIONS;
   try {
@@ -558,6 +567,53 @@ export const getStoredEventRegistrations = () => {
 
     if (!alreadySeeded && list.length > 0) {
       localStorage.setItem(EVENT_DEMO_SEEDED_KEY, '1');
+    }
+
+    // Migrate legacy BSEL-APP-XX01-YYYY-0001 numbers to BSEL-XX0001 while preserving saved marks
+    const renameMap = {};
+    let didMigrate = false;
+    const migratedList = list.map((reg) => {
+      if (!Array.isArray(reg?.competitions)) return reg;
+      const comps = reg.competitions.map((comp) => {
+        const oldNo = comp?.applicationNumber;
+        const newNo = normalizeLegacyEventAppNumber(oldNo, comp?.code || comp?.competitionName);
+        if (oldNo && newNo && oldNo !== newNo) {
+          renameMap[oldNo] = newNo;
+          didMigrate = true;
+          return { ...comp, applicationNumber: newNo };
+        }
+        return comp;
+      });
+      return { ...reg, competitions: comps };
+    });
+
+    if (didMigrate) {
+      localStorage.setItem(EVENT_REGISTRATIONS_KEY, JSON.stringify(migratedList));
+      try {
+        const rawMarks = localStorage.getItem(EVENT_MARK_ENTRIES_KEY);
+        if (rawMarks) {
+          const marksObj = JSON.parse(rawMarks);
+          if (marksObj && typeof marksObj === 'object') {
+            Object.keys(marksObj).forEach((compKey) => {
+              const compMarks = marksObj[compKey];
+              if (compMarks?.entries && typeof compMarks.entries === 'object') {
+                const nextEntries = {};
+                Object.entries(compMarks.entries).forEach(([k, v]) => {
+                  const nextKey = renameMap[k] || k;
+                  nextEntries[nextKey] = renameMap[k]
+                    ? { ...v, applicationNumber: nextKey }
+                    : v;
+                });
+                compMarks.entries = nextEntries;
+              }
+            });
+            localStorage.setItem(EVENT_MARK_ENTRIES_KEY, JSON.stringify(marksObj));
+          }
+        }
+      } catch {
+        // Ignore mark migration errors
+      }
+      return migratedList;
     }
 
     return list;
@@ -580,17 +636,17 @@ export const generateUniqueEventApplicationNumber = (compCode = 'EV', reservedNu
     }
   });
 
-  const cleanCode = String(compCode || 'EV')
-    .replace(/[^A-Za-z0-9]/g, '')
-    .toUpperCase()
-    .slice(0, 4) || 'EV';
-  const year = new Date().getFullYear();
+  const subjectPrefix =
+    String(compCode || 'EV')
+      .replace(/[^A-Za-z]/g, '')
+      .toUpperCase()
+      .slice(0, 2) || 'EV';
 
-  let seq = existingSet.size + 1;
-  let candidate = `BSEL-APP-${cleanCode}-${year}-${String(seq).padStart(4, '0')}`;
+  let seq = 1;
+  let candidate = `BSEL-${subjectPrefix}${String(seq).padStart(4, '0')}`;
   while (existingSet.has(candidate.toUpperCase())) {
     seq += 1;
-    candidate = `BSEL-APP-${cleanCode}-${year}-${String(seq).padStart(4, '0')}`;
+    candidate = `BSEL-${subjectPrefix}${String(seq).padStart(4, '0')}`;
   }
   return candidate;
 };
@@ -617,6 +673,8 @@ export const addEventStudentRegistration = (payload) => {
       code: comp.code || 'EV',
       applicationNumber: appNo,
       photo: comp.photo || payload.studentPhoto || null,
+      level: String(comp.level || payload.level || '').trim(),
+      entryCategory: String(comp.entryCategory || payload.entryCategory || '').trim(),
     };
   });
 
@@ -626,6 +684,8 @@ export const addEventStudentRegistration = (payload) => {
     dob: payload.dob || '',
     gender: payload.gender || 'Male',
     className: payload.className || 'Class 1',
+    level: String(payload.level || 'Level 1').trim(),
+    entryCategory: String(payload.entryCategory || 'Individual').trim(),
     schoolName: String(payload.schoolName || '').trim(),
     eventBranch: String(payload.eventBranch || '').trim(),
     studentPhoto: payload.studentPhoto || null,
