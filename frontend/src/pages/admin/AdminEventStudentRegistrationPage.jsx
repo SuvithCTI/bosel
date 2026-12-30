@@ -1,5 +1,5 @@
 import React, { useState, useEffect, useMemo, useRef } from 'react';
-import EventReceipt, { EventSlipPrintArea, EVENT_SLIP_PRINT_CSS } from '../../components/EventHallTicket';
+import EventHallTicket, { EventSlipPrintArea, EVENT_SLIP_PRINT_CSS } from '../../components/EventHallTicket';
 import {
   UserPlus,
   School,
@@ -123,7 +123,10 @@ export default function AdminEventStudentRegistrationPage({
   const [regSearch, setRegSearch] = useState('');
   const [regCompFilter, setRegCompFilter] = useState('All');
 
-  // Slip modal state
+  // Students selected in the list for bulk hall ticket printing
+  const [selectedRegIds, setSelectedRegIds] = useState([]);
+
+  // Hall ticket modal state
   const [receiptRecord, setReceiptRecord] = useState(null);
   const [slipItems, setSlipItems] = useState([]);
 
@@ -154,18 +157,47 @@ export default function AdminEventStudentRegistrationPage({
     );
   };
 
-  // Builds one slip per competition the student is registered for
-  const buildSlipItems = (reg) =>
-    (reg.competitions || []).map((c) => ({
-      registration: reg,
-      competition: c,
-      event: eventFor(c.competitionId, c.competitionName),
-    }));
+  // One hall ticket per competition the student is registered for
+   // One hall ticket per student, listing all of their competitions
+  const buildSlipItems = (reg) => {
+    const comps = reg.competitions || [];
+    if (comps.length === 0) return [];
 
-  const openSlips = (reg) => {
-    setSlipItems(buildSlipItems(reg));
-    setReceiptRecord(reg);
+    const events = comps.map((c) => eventFor(c.competitionId, c.competitionName));
+    const unique = (list) =>
+      Array.from(new Set(list.map((v) => String(v || '').trim()).filter(Boolean)));
+
+    const appNos = unique(comps.map((c) => c.applicationNumber));
+
+    return [
+      {
+        registration: reg,
+        competition: {
+          competitionName: unique(comps.map((c) => c.competitionName)).join(', '),
+          applicationNumber: appNos.join(' / '),
+          photo: comps.find((c) => c.photo)?.photo || null,
+        },
+        event: {
+          place: unique(events.map((e) => e.place)).join(', '),
+          date: unique(events.map((e) => e.date)).join(', '),
+          category: unique(events.map((e) => e.category)).join(', '),
+        },
+        hallTicketNo: appNos[0],
+      },
+    ];
   };
+
+  // Opens the hall ticket modal for one or more students
+  const openHallTicketsFor = (regs) => {
+    const items = regs.flatMap((r) => buildSlipItems(r));
+    if (items.length === 0) return;
+    setSlipItems(items);
+    setReceiptRecord({
+      studentName: regs.length === 1 ? regs[0].studentName : `${regs.length} students`,
+    });
+  };
+
+  const openSlips = (reg) => openHallTicketsFor([reg]);
 
   const closeSlips = () => {
     setReceiptRecord(null);
@@ -279,9 +311,8 @@ export default function AdminEventStudentRegistrationPage({
         `Registered ${res.record.studentName} for ${res.record.competitions.length} competition(s)!`
       );
 
-      // Open the slips for the newly registered student
-      setSlipItems(buildSlipItems(res.record));
-      setReceiptRecord(res.record);
+      // Open the hall tickets for the newly registered student
+      openHallTicketsFor([res.record]);
 
       // Reset form cleanly while keeping automatic school name
       setStudentName('');
@@ -301,6 +332,7 @@ export default function AdminEventStudentRegistrationPage({
     if (!window.confirm(`Delete event registration for "${reg.studentName}"?`)) return;
     const updated = deleteEventStudentRegistration(reg.id);
     setRegistrations(updated);
+    setSelectedRegIds((prev) => prev.filter((id) => id !== reg.id));
     showToast(`Deleted registration for ${reg.studentName}.`);
   };
 
@@ -329,9 +361,31 @@ export default function AdminEventStudentRegistrationPage({
     });
   }, [registrations, regCompFilter, regSearch]);
 
+  // Selection helpers for the list
+  const toggleRegSelect = (id) => {
+    setSelectedRegIds((prev) =>
+      prev.includes(id) ? prev.filter((x) => x !== id) : [...prev, id]
+    );
+  };
+
+  const allFilteredSelected =
+    filteredRegistrations.length > 0 &&
+    filteredRegistrations.every((r) => selectedRegIds.includes(r.id));
+
+  const toggleSelectAllFiltered = () => {
+    const ids = filteredRegistrations.map((r) => r.id);
+    setSelectedRegIds((prev) =>
+      allFilteredSelected
+        ? prev.filter((id) => !ids.includes(id))
+        : Array.from(new Set([...prev, ...ids]))
+    );
+  };
+
+  const selectedRegs = registrations.filter((r) => selectedRegIds.includes(r.id));
+
   return (
     <div className="space-y-4 animate-in fade-in duration-200">
-      {/* Print CSS: only the slip print area is printed */}
+      {/* Print CSS and print area: 3 hall tickets per A4 page */}
       <style>{EVENT_SLIP_PRINT_CSS}</style>
       <EventSlipPrintArea items={slipItems} />
 
@@ -385,7 +439,7 @@ export default function AdminEventStudentRegistrationPage({
             <div className="flex items-center gap-2">
               <UserPlus className="w-4 h-4 text-amber-400 shrink-0" />
               <div>
-                <h3 className="text-xs sm:text-sm font-black uppercase tracking-wide">
+                <h3 className="text-xs sm:text-sm text-white font-black uppercase tracking-wide">
                   Student Registration — Competition Entry
                 </h3>
                 <p className="text-[10px] sm:text-[11px] text-blue-200/80">
@@ -590,7 +644,7 @@ export default function AdminEventStudentRegistrationPage({
               </div>
             </div>
 
-            {/* Row 2: Competition Selection (Multi-Select + Unique App No + Separate Photo per Competition) */}
+            {/* Row 2: Competition Selection */}
             <div className="pt-4 border-t border-slate-200 space-y-3">
               <div>
                 <h4 className="text-xs sm:text-sm font-black text-slate-950 flex items-center gap-1.5">
@@ -795,6 +849,32 @@ export default function AdminEventStudentRegistrationPage({
             </div>
           </div>
 
+          {/* Bulk action bar, shown when students are selected */}
+          {selectedRegIds.length > 0 && (
+            <div className="px-3.5 sm:px-4 py-2.5 bg-sky-50 border-b border-sky-200 flex flex-wrap items-center justify-between gap-2">
+              <span className="text-xs font-black text-[#0c234b]">
+                {selectedRegIds.length} student(s) selected
+              </span>
+              <div className="flex items-center gap-2">
+                <button
+                  type="button"
+                  onClick={() => setSelectedRegIds([])}
+                  className="px-3 py-1.5 rounded-lg border border-slate-300 bg-white text-[11px] font-black text-slate-700 cursor-pointer"
+                >
+                  Clear
+                </button>
+                <button
+                  type="button"
+                  onClick={() => openHallTicketsFor(selectedRegs)}
+                  className="px-3 py-1.5 rounded-lg bg-amber-400 hover:bg-amber-300 text-[#0c234b] text-[11px] font-black inline-flex items-center gap-1.5 cursor-pointer"
+                >
+                  <Printer className="w-3.5 h-3.5" />
+                  <span>Print Selected (3 per A4)</span>
+                </button>
+              </div>
+            </div>
+          )}
+
           {filteredRegistrations.length === 0 ? (
             <div className="py-10 text-center text-xs text-slate-400 font-semibold space-y-1">
               <Trophy className="w-8 h-8 text-slate-300 mx-auto" />
@@ -805,6 +885,15 @@ export default function AdminEventStudentRegistrationPage({
               <table className="w-full text-left text-xs">
                 <thead className="bg-[#081d3d] text-white uppercase text-[10px] tracking-wider font-black">
                   <tr>
+                    <th className="py-3 px-3 w-10">
+                      <input
+                        type="checkbox"
+                        checked={allFilteredSelected}
+                        onChange={toggleSelectAllFiltered}
+                        className="cursor-pointer"
+                        title="Select all"
+                      />
+                    </th>
                     <th className="py-3 px-4">Student & School</th>
                     <th className="py-3 px-3">Class & DOB</th>
                     <th className="py-3 px-3">Parent & Contact</th>
@@ -815,6 +904,15 @@ export default function AdminEventStudentRegistrationPage({
                 <tbody className="divide-y divide-slate-100">
                   {filteredRegistrations.map((reg) => (
                     <tr key={reg.id} className="hover:bg-slate-50/80 transition align-top">
+                      <td className="py-3 px-3">
+                        <input
+                          type="checkbox"
+                          checked={selectedRegIds.includes(reg.id)}
+                          onChange={() => toggleRegSelect(reg.id)}
+                          className="cursor-pointer"
+                        />
+                      </td>
+
                       <td className="py-3 px-4">
                         <div className="flex items-center gap-2.5">
                           {reg.studentPhoto ? (
@@ -885,7 +983,7 @@ export default function AdminEventStudentRegistrationPage({
                             type="button"
                             onClick={() => openSlips(reg)}
                             className="px-2.5 py-1 rounded-lg bg-[#0c234b] hover:bg-[#163e7c] text-white text-[10.5px] font-black inline-flex items-center gap-1 cursor-pointer"
-                            title="View Slip"
+                            title="View Hall Ticket"
                           >
                             <Printer className="w-3 h-3 text-amber-400" />
                             <span>Hall Ticket</span>
@@ -910,7 +1008,7 @@ export default function AdminEventStudentRegistrationPage({
       )}
 
       {/* =====================================================================
-          EVENT SLIP PREVIEW MODAL (hall ticket style, one per competition)
+          HALL TICKET PREVIEW MODAL
          ===================================================================== */}
       {receiptRecord && (
         <div className="fixed inset-0 z-[150] bg-black/70 backdrop-blur-xs flex items-center justify-center p-4">
@@ -918,11 +1016,11 @@ export default function AdminEventStudentRegistrationPage({
             <div className="bg-[#0c234b] text-white px-5 py-4 flex items-center justify-between shrink-0">
               <div className="flex items-center gap-2">
                 <div>
-                  <h3 className="ttext-[11px] text-white">
-                    {slipItems.length > 1 ? `${slipItems.length} Event Slips` : 'Event Slip'} — {receiptRecord.studentName}
+                  <h3 className="text-[22px] text-white">
+                    {slipItems.length > 1 ? `${slipItems.length} Hall Tickets` : 'Hall Ticket'} — {receiptRecord.studentName}
                   </h3>
                   <p className="text-[11px] text-blue-200/80">
-                    One hall-ticket slip per competition, with its unique Application Number
+                    One hall ticket per Students. Printing puts 3 tickets on each A4 page.
                   </p>
                 </div>
               </div>
@@ -935,8 +1033,9 @@ export default function AdminEventStudentRegistrationPage({
               </button>
             </div>
 
-<div className="flex-1 min-h-0 overflow-y-auto p-4 sm:p-5 bg-slate-100 space-y-4">              {slipItems.map((item, i) => (
-                <EventReceipt key={`${item.competition?.applicationNumber}-${i}`} {...item} />
+            <div className="flex-1 min-h-0 overflow-y-auto p-4 sm:p-5 bg-slate-100 space-y-4">
+              {slipItems.map((item, i) => (
+                <EventHallTicket key={`${item.competition?.applicationNumber}-${i}`} {...item} />
               ))}
             </div>
 
@@ -947,7 +1046,7 @@ export default function AdminEventStudentRegistrationPage({
                 className="px-4 py-2 bg-amber-400 hover:bg-amber-300 text-[#0c234b] rounded-xl text-xs font-black inline-flex items-center gap-1.5 cursor-pointer"
               >
                 <Printer className="w-3.5 h-3.5" />
-                <span>Print Hall Ticket {slipItems.length > 1 ? 's' : ''}</span>
+                <span>Print Hall Ticket{slipItems.length > 1 ? 's' : ''}</span>
               </button>
               <button
                 type="button"
