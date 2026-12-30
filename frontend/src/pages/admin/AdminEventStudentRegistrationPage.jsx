@@ -97,9 +97,7 @@ export default function AdminEventStudentRegistrationPage({
   const [storedEvents, setStoredEvents] = useState(() => getStoredEvents());
   const [registrations, setRegistrations] = useState(() => getStoredEventRegistrations());
   const [schedulesMap, setSchedulesMap] = useState(() => getStoredCompetitionSchedules());
-  const [viewOverride, setViewOverride] = useState(null);
-  const viewMode = 'list';
-  const setViewMode = (mode) => setViewOverride({ forInitial: initialView, mode });
+  const viewMode = initialView;
 
   const competitions = useMemo(() => {
     const source = Array.isArray(eventsList) && eventsList.length > 0 ? eventsList : storedEvents;
